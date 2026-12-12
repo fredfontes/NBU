@@ -58,6 +58,28 @@
       letter-spacing: 0.02em;
       user-select: none;
     }
+    /* Barras de rolagem personalizadas nos menus (identicas ao Estudio 3D) */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(96, 165, 250, 0.45) rgba(15, 23, 42, 0.35);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.35);
+      border-radius: 999px;
+      margin: 6px 0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(96, 165, 250, 0.55), rgba(59, 130, 246, 0.38));
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, rgba(249, 115, 22, 0.85), rgba(234, 88, 12, 0.7));
+    }
     .hidden { display: none !important; }
     .mi {
       font-family: 'Material Symbols Rounded';
@@ -1302,9 +1324,9 @@
         grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 8px;
       }
-      .title-main-grid { grid-template-columns: 1fr; padding: 14px 18px; }
-      .title-left-col { align-items: center; }
-      .title-logo { width: 164px; margin-left: 0; }
+      .title-main-grid { grid-template-columns: 1fr; justify-items: center; padding: 14px 18px; }
+      .title-left-col { align-items: center; margin: 0 auto; }
+      .title-logo { width: 164px; margin: 0 auto; display: block; }
       .title-right-showcase { display: none; }
       .title-bottom-bar { font-size: 11px; padding: 8px 14px; }
       .match-top-hud {
@@ -1385,11 +1407,12 @@
       .title-top-bar { padding: 6px 14px 0; }
       .title-main-grid {
         grid-template-columns: minmax(220px, 310px) 1fr;
+        justify-items: stretch;
         padding: 4px 16px;
         gap: 14px;
       }
-      .title-left-col { gap: 6px; }
-      .title-logo { width: 108px; max-height: 26vh; }
+      .title-left-col { gap: 6px; margin: 0 auto; align-items: center; }
+      .title-logo { width: 108px; max-height: 26vh; margin: 0 auto; display: block; }
       .main-menu-list { gap: 5px; }
       .menu-item-btn { padding: 6px 14px; font-size: 13px; }
       .title-right-showcase { display: flex; padding: 4px 10px; gap: 4px; }
