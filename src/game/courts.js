@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getMascotPathD } from '../data/clubs.js';
+import { isChristmasEventActive, isSnowSeasonActive } from './seasonalEvents.js';
 
 export const COURT_BOUNDS = {
   halfLength: 14.0,    // Oficial FIBA/CBB: 28m de comprimento (-14 .. +14)
@@ -544,10 +545,22 @@ function createHoloBillboardTexture(title, subtitle, accentHex, bgHex) {
 export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' }) {
   const isCyberpunk = mode === 'clandestino';
   const isSuburbio = mode === 'suburbio';
+  const xmasActive = isChristmasEventActive();
+  const snowActive = isSnowSeasonActive();
   const group = new THREE.Group();
   let fanInstancedBody = null;
   let fanInstancedHead = null;
+  let fanInstancedHatBrim = null;
+  let fanInstancedHatCone = null;
+  let fanInstancedHatPom = null;
+  let fanInstancedBeard = null;
   const fanMeta = [];
+  const hatFans = [];
+  const beardFans = [];
+  let snowPoints = null;
+  let snowPositions = null;
+  let snowVelY = null;
+  let snowPhase = null;
   const flashMats = [];
   const cyberTraffic = [];
   const cyberSearchlights = [];
@@ -1036,6 +1049,8 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
           z: zRow,
           phase: x * 1.7 + row * 2.3,
           colorIdx: Math.abs(Math.round(x * 3 + row * 2)),
+          faceX: 0,
+          faceZ: 1,
         });
       }
     }
@@ -1064,6 +1079,8 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
             z,
             phase: z * 1.6 + row * 2.1 + side,
             colorIdx: Math.abs(Math.round(z * 3 + row * 2 + (side > 0 ? 2 : 0))),
+            faceX: -side,
+            faceZ: 0,
           });
         }
       }
@@ -1086,14 +1103,22 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
       group.add(tunnelOpening, tunnelHeader);
     }
 
-    // 4) Torcida animada em InstancedMesh (apenas 2 draw calls para 140+ torcedores -> 0 perda de FPS!)
-    const fanColors = [
-      new THREE.Color(club.primary),
-      new THREE.Color(club.secondary),
-      new THREE.Color(awayCol),
-      new THREE.Color('#f59e0b'),
-      new THREE.Color('#e2e8f0'),
-    ];
+    // 4) Torcida animada em InstancedMesh (0 perda de FPS; no Evento Natalino usa verde/vermelho/branco + gorros e barbas!)
+    const fanColors = xmasActive
+      ? [
+          new THREE.Color('#dc2626'),
+          new THREE.Color('#15803d'),
+          new THREE.Color('#f8fafc'),
+          new THREE.Color('#b91c1c'),
+          new THREE.Color('#16a34a'),
+        ]
+      : [
+          new THREE.Color(club.primary),
+          new THREE.Color(club.secondary),
+          new THREE.Color(awayCol),
+          new THREE.Color('#f59e0b'),
+          new THREE.Color('#e2e8f0'),
+        ];
     const skinTones = [new THREE.Color('#d8ab8c'), new THREE.Color('#b97145'), new THREE.Color('#7d4628')];
 
     fanInstancedBody = new THREE.InstancedMesh(
@@ -1107,6 +1132,7 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
       fanMeta.length
     );
     fanMeta.forEach((f, idx) => {
+      _dummy.rotation.set(0, 0, 0);
       _dummy.position.set(f.x, f.baseY, f.z);
       _dummy.updateMatrix();
       fanInstancedBody.setMatrixAt(idx, _dummy.matrix);
@@ -1116,10 +1142,59 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
       _dummy.updateMatrix();
       fanInstancedHead.setMatrixAt(idx, _dummy.matrix);
       fanInstancedHead.setColorAt(idx, skinTones[idx % skinTones.length]);
+
+      if (xmasActive) {
+        // Alguns aleatorios usam so gorro, outros so barba de Papai Noel, e outros as duas coisas!
+        const roll = Math.random();
+        if (roll < 0.44) hatFans.push(f);
+        if (roll >= 0.22 && roll < 0.60) beardFans.push(f);
+      }
     });
     fanInstancedBody.instanceMatrix.needsUpdate = true;
     fanInstancedHead.instanceMatrix.needsUpdate = true;
     group.add(fanInstancedBody, fanInstancedHead);
+
+    if (xmasActive && hatFans.length > 0) {
+      const whiteFluffMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', flatShading: true, roughness: 0.92 });
+      const santaRedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', flatShading: true, roughness: 0.78 });
+      fanInstancedHatBrim = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.145, 0.15, 0.055, 8), whiteFluffMat, hatFans.length);
+      fanInstancedHatCone = new THREE.InstancedMesh(new THREE.ConeGeometry(0.13, 0.28, 7), santaRedMat, hatFans.length);
+      fanInstancedHatPom = new THREE.InstancedMesh(new THREE.SphereGeometry(0.048, 6, 5), whiteFluffMat, hatFans.length);
+      hatFans.forEach((f, idx) => {
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.position.set(f.x, f.baseY + 0.55, f.z);
+        _dummy.updateMatrix();
+        fanInstancedHatBrim.setMatrixAt(idx, _dummy.matrix);
+
+        _dummy.rotation.set(-0.18, 0, 0.14);
+        _dummy.position.set(f.x + 0.02, f.baseY + 0.70, f.z - 0.02);
+        _dummy.updateMatrix();
+        fanInstancedHatCone.setMatrixAt(idx, _dummy.matrix);
+
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.position.set(f.x + 0.05, f.baseY + 0.84, f.z - 0.05);
+        _dummy.updateMatrix();
+        fanInstancedHatPom.setMatrixAt(idx, _dummy.matrix);
+      });
+      fanInstancedHatBrim.instanceMatrix.needsUpdate = true;
+      fanInstancedHatCone.instanceMatrix.needsUpdate = true;
+      fanInstancedHatPom.instanceMatrix.needsUpdate = true;
+      group.add(fanInstancedHatBrim, fanInstancedHatCone, fanInstancedHatPom);
+    }
+
+    if (xmasActive && beardFans.length > 0) {
+      const beardMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', flatShading: true, roughness: 0.94 });
+      fanInstancedBeard = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.21, 0.11), beardMat, beardFans.length);
+      beardFans.forEach((f, idx) => {
+        const yaw = Math.atan2(f.faceX || 0, f.faceZ || 1);
+        _dummy.rotation.set(0, yaw, 0);
+        _dummy.position.set(f.x + (f.faceX || 0) * 0.125, f.baseY + 0.31, f.z + (f.faceZ || 1) * 0.125);
+        _dummy.updateMatrix();
+        fanInstancedBeard.setMatrixAt(idx, _dummy.matrix);
+      });
+      fanInstancedBeard.instanceMatrix.needsUpdate = true;
+      group.add(fanInstancedBeard);
+    }
 
     // 5) Parede de fundo do ginasio + barras de refletores luminosos no teto
     const wall = new THREE.Mesh(
@@ -1403,6 +1478,87 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
     }
   }
 
+  // =========================================================================
+  // TEMPORADA DE NEVE (NOVEMBRO A FEVEREIRO) NAS QUADRAS DE BAIRRO E CYBERPUNK!
+  // =========================================================================
+  if ((isSuburbio || isCyberpunk) && snowActive) {
+    const snowMat = new THREE.MeshStandardMaterial({
+      color: isCyberpunk ? '#dbeafe' : '#f1f5f9',
+      roughness: 0.92,
+      metalness: 0.02,
+      flatShading: true,
+    });
+    const driftGeo = new THREE.IcosahedronGeometry(1, 1);
+
+    const addSnowDrift = (x, z, rx, ry, rz, rotY = 0) => {
+      const m = new THREE.Mesh(driftGeo, snowMat);
+      m.scale.set(rx, ry, rz);
+      m.position.set(x, ry * 0.28, z);
+      m.rotation.y = rotY;
+      m.receiveShadow = true;
+      group.add(m);
+    };
+
+    // Neve acumulada nas 4 esquinas externas da quadra
+    const cX = COURT_BOUNDS.halfLength + 0.65;
+    const cZ = COURT_BOUNDS.halfWidth + 0.65;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        addSnowDrift(sx * cX, sz * cZ, 1.35, 0.26, 1.05, sx * sz * 0.4);
+        addSnowDrift(sx * (cX - 0.9), sz * (cZ + 0.35), 0.95, 0.18, 0.72, 0.9);
+        addSnowDrift(sx * (cX + 0.45), sz * (cZ - 0.85), 0.82, 0.19, 0.95, 1.6);
+      }
+    }
+
+    // Neve acumulada atras das duas cestas e ao redor das bases dos postes
+    for (const side of [-1, 1]) {
+      const bx = side * (COURT_BOUNDS.halfLength + 1.55);
+      addSnowDrift(bx, 0, 1.15, 0.28, 1.85, 0.2);
+      addSnowDrift(bx + side * 0.45, -2.3, 1.05, 0.22, 1.35, 0.7);
+      addSnowDrift(bx + side * 0.45, 2.3, 1.05, 0.22, 1.35, -0.7);
+      addSnowDrift(bx - side * 0.25, -4.6, 0.88, 0.16, 1.15, 0.4);
+      addSnowDrift(bx - side * 0.25, 4.6, 0.88, 0.16, 1.15, -0.4);
+    }
+
+    // Flocos de neve caindo suavemente (THREE.Points super leve!)
+    const flakeCanvas = document.createElement('canvas');
+    flakeCanvas.width = 32;
+    flakeCanvas.height = 32;
+    const fctx = flakeCanvas.getContext('2d');
+    const grad = fctx.createRadialGradient(16, 16, 2, 16, 16, 15);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.55, 'rgba(241,245,249,0.82)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    fctx.fillStyle = grad;
+    fctx.fillRect(0, 0, 32, 32);
+    const flakeTex = new THREE.CanvasTexture(flakeCanvas);
+
+    const snowCount = 520;
+    snowPositions = new Float32Array(snowCount * 3);
+    snowVelY = new Float32Array(snowCount);
+    snowPhase = new Float32Array(snowCount);
+    for (let i = 0; i < snowCount; i++) {
+      snowPositions[i * 3] = (Math.random() - 0.5) * 44;
+      snowPositions[i * 3 + 1] = 0.4 + Math.random() * 15.5;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 30;
+      snowVelY[i] = 1.05 + Math.random() * 1.15;
+      snowPhase[i] = Math.random() * Math.PI * 2;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+    const snowPointsMat = new THREE.PointsMaterial({
+      map: flakeTex,
+      color: isCyberpunk ? '#e0f2fe' : '#ffffff',
+      size: 0.12,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    });
+    snowPoints = new THREE.Points(snowGeo, snowPointsMat);
+    snowPoints.renderOrder = 5;
+    group.add(snowPoints);
+  }
+
   let netSwishL = 0;
   let netSwishR = 0;
 
@@ -1423,6 +1579,7 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
         for (let i = 0; i < fanMeta.length; i++) {
           const f = fanMeta[i];
           const hop = Math.abs(Math.sin(time * freq + f.phase)) * amp;
+          _dummy.rotation.set(0, 0, 0);
           _dummy.position.set(f.x, f.baseY + hop, f.z);
           _dummy.updateMatrix();
           fanInstancedBody.setMatrixAt(i, _dummy.matrix);
@@ -1432,6 +1589,59 @@ export function buildCourtEnvironment({ club, awayClub = null, mode = 'oficial' 
         }
         fanInstancedBody.instanceMatrix.needsUpdate = true;
         fanInstancedHead.instanceMatrix.needsUpdate = true;
+
+        if (fanInstancedHatBrim && fanInstancedHatCone && fanInstancedHatPom && hatFans.length > 0) {
+          for (let i = 0; i < hatFans.length; i++) {
+            const f = hatFans[i];
+            const hop = Math.abs(Math.sin(time * freq + f.phase)) * amp;
+            _dummy.rotation.set(0, 0, 0);
+            _dummy.position.set(f.x, f.baseY + 0.55 + hop, f.z);
+            _dummy.updateMatrix();
+            fanInstancedHatBrim.setMatrixAt(i, _dummy.matrix);
+
+            _dummy.rotation.set(-0.18, 0, 0.14);
+            _dummy.position.set(f.x + 0.02, f.baseY + 0.70 + hop, f.z - 0.02);
+            _dummy.updateMatrix();
+            fanInstancedHatCone.setMatrixAt(i, _dummy.matrix);
+
+            _dummy.rotation.set(0, 0, 0);
+            _dummy.position.set(f.x + 0.05, f.baseY + 0.84 + hop, f.z - 0.05);
+            _dummy.updateMatrix();
+            fanInstancedHatPom.setMatrixAt(i, _dummy.matrix);
+          }
+          fanInstancedHatBrim.instanceMatrix.needsUpdate = true;
+          fanInstancedHatCone.instanceMatrix.needsUpdate = true;
+          fanInstancedHatPom.instanceMatrix.needsUpdate = true;
+        }
+
+        if (fanInstancedBeard && beardFans.length > 0) {
+          for (let i = 0; i < beardFans.length; i++) {
+            const f = beardFans[i];
+            const hop = Math.abs(Math.sin(time * freq + f.phase)) * amp;
+            const yaw = Math.atan2(f.faceX || 0, f.faceZ || 1);
+            _dummy.rotation.set(0, yaw, 0);
+            _dummy.position.set(f.x + (f.faceX || 0) * 0.125, f.baseY + 0.31 + hop, f.z + (f.faceZ || 1) * 0.125);
+            _dummy.updateMatrix();
+            fanInstancedBeard.setMatrixAt(i, _dummy.matrix);
+          }
+          fanInstancedBeard.instanceMatrix.needsUpdate = true;
+        }
+      }
+      // Animar flocos de neve caindo nas quadras externas (Novembro a Fevereiro)
+      if (snowPoints && snowPositions && snowVelY && snowPhase) {
+        const count = snowVelY.length;
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3;
+          snowPositions[i3] += Math.sin(time * 0.85 + snowPhase[i]) * 0.42 * dt;
+          snowPositions[i3 + 1] -= snowVelY[i] * dt;
+          snowPositions[i3 + 2] += Math.cos(time * 0.65 + snowPhase[i]) * 0.25 * dt;
+          if (snowPositions[i3 + 1] < 0.05) {
+            snowPositions[i3 + 1] = 14.5 + Math.random() * 2.0;
+            snowPositions[i3] = (Math.random() - 0.5) * 44;
+            snowPositions[i3 + 2] = (Math.random() - 0.5) * 30;
+          }
+        }
+        snowPoints.geometry.attributes.position.needsUpdate = true;
       }
       // Flashes sutis das cameras dos fotografos atras do garrafao em momentos de hype / cestas!
       if (flashMats.length > 0) {

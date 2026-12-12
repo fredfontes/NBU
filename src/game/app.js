@@ -13,6 +13,7 @@ import {
   getPlayerCurrentMatch,
   recordPlayerTournamentResult,
 } from './tournament.js';
+import { isChristmasEventActive, isSnowSeasonActive } from './seasonalEvents.js';
 
 // ============================================================
 // 1. PERSISTÊNCIA PWA & REGISTRO DO SERVICE WORKER
@@ -71,9 +72,10 @@ if (btnMenuInstall) {
 }
 
 // ============================================================
-// 2. ÁUDIO GLOBAL (MÚSICA DE MENU & TORCIDA)
+// 2. ÁUDIO GLOBAL (MÚSICA DE MENU & TORCIDA + EVENTO NATALINO)
 // ============================================================
-const menuMusic = new Audio('./src/sounds/musics/menu.mp3');
+const isXmasEvent = isChristmasEventActive();
+const menuMusic = new Audio(isXmasEvent ? './src/sounds/musics/xmas.mp3' : './src/sounds/musics/menu.mp3');
 menuMusic.loop = true;
 
 const supportersAudio = new Audio('./src/sounds/musics/supporters.mp3');
@@ -81,6 +83,9 @@ supportersAudio.loop = true;
 
 const cityAudio = new Audio('./src/sounds/musics/city.mp3');
 cityAudio.loop = true;
+
+const bellsAudio = new Audio('./src/sounds/musics/bells.mp3');
+bellsAudio.loop = true;
 
 function usesCityAmbience() {
   return Boolean(
@@ -91,6 +96,23 @@ function usesCityAmbience() {
 
 function getActiveAmbientAudio() {
   return usesCityAmbience() ? cityAudio : supportersAudio;
+}
+
+function syncBellsAmbience(resetTime = false) {
+  const shouldPlay =
+    isXmasEvent &&
+    usesCityAmbience() &&
+    save.settings.crowdOn &&
+    currentScreen === 'match' &&
+    (!engine || !engine.paused);
+  if (shouldPlay) {
+    bellsAudio.volume = Math.min(1, Math.max(0.22, save.settings.crowdVol * 0.78));
+    if (resetTime) bellsAudio.currentTime = 0;
+    bellsAudio.play().catch(() => {});
+  } else {
+    bellsAudio.pause();
+    if (resetTime) bellsAudio.currentTime = 0;
+  }
 }
 
 const crowdStartAudio = new Audio('./src/sounds/effects/crowd_start.mp3');
@@ -121,14 +143,17 @@ function playMatchStartCrowdSequence() {
   supportersAudio.currentTime = 0;
   cityAudio.pause();
   cityAudio.currentTime = 0;
+  bellsAudio.pause();
+  bellsAudio.currentTime = 0;
   if (!save.settings.crowdOn) return;
   const targetVol = save.settings.crowdVol;
 
-  // No cenario Cyberpunk (Rooftop) e na Quadra de Bairro, toca o ruido ambiente da cidade (city.mp3) em vez da torcida!
+  // No cenario Cyberpunk (Rooftop) e na Quadra de Bairro, toca o ruido ambiente da cidade (city.mp3) + bells.mp3 no Natal!
   if (usesCityAmbience()) {
     cityAudio.volume = Math.min(1, Math.max(0.28, targetVol * 1.25));
     cityAudio.currentTime = 0;
     cityAudio.play().catch(() => {});
+    syncBellsAmbience(true);
     return;
   }
 
@@ -162,9 +187,10 @@ function playMatchStartCrowdSequence() {
 function playMatchEndCrowdSound() {
   if (!save.settings.crowdOn) return;
   if (usesCityAmbience()) {
-    // No Cyberpunk Rooftop e na Quadra de Bairro, mantem apenas o ambiente urbano (city.mp3)
+    // No Cyberpunk Rooftop e na Quadra de Bairro, mantem ambiente urbano (city.mp3) + bells.mp3 no Natal
     cityAudio.volume = Math.min(1, Math.max(0.28, save.settings.crowdVol * 1.25));
     cityAudio.play().catch(() => {});
+    syncBellsAmbience(false);
     return;
   }
   // Mantem supporters.mp3 tocando junto com crowd_end.mp3!
@@ -187,8 +213,10 @@ function applyAudioSettings() {
   if (!save.settings.crowdOn) {
     supportersAudio.pause();
     cityAudio.pause();
+    bellsAudio.pause();
   } else if (currentScreen === 'match') {
     getActiveAmbientAudio().play().catch(() => {});
+    syncBellsAmbience(false);
   }
   if (engine) {
     engine.setSfxSettings(save.settings.sfxOn, save.settings.sfxVol);
@@ -208,6 +236,137 @@ window.addEventListener('keydown', unlockMenuMusicOnGesture, { once: true });
 // ============================================================
 const bgDemoLayer = document.getElementById('bg-demo-layer');
 const bgDemoCanvas = document.getElementById('bg-demo-canvas');
+const menuSnowCanvas = document.getElementById('menu-snow-canvas');
+
+// Neve 2D suave nos menus (Novembro a Fevereiro) acumulando na base inferior da janela!
+const menuSnowController = (() => {
+  if (!menuSnowCanvas || !isSnowSeasonActive()) {
+    return { setActive() {} };
+  }
+  const ctx = menuSnowCanvas.getContext('2d');
+  const BIN_COUNT = 64;
+  const MAX_SNOW_H = 30;
+  let w = window.innerWidth;
+  let h = window.innerHeight;
+  let active = false;
+  let rafId = null;
+  let lastT = 0;
+
+  const bins = new Float32Array(BIN_COUNT);
+  function initBins() {
+    for (let i = 0; i < BIN_COUNT; i++) {
+      const u = i / (BIN_COUNT - 1);
+      const cornerBoost = Math.pow(Math.abs(u - 0.5) * 2, 2.2) * 7;
+      const wave = Math.sin(u * Math.PI * 5) * 2.2 + Math.cos(u * Math.PI * 9) * 1.1;
+      bins[i] = Math.max(4, 7 + cornerBoost + wave);
+    }
+  }
+  initBins();
+
+  const flakes = Array.from({ length: 110 }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    r: 0.9 + Math.random() * 1.7,
+    vy: 24 + Math.random() * 40,
+    vx: (Math.random() - 0.5) * 14,
+    phase: Math.random() * Math.PI * 2,
+    alpha: 0.45 + Math.random() * 0.45,
+  }));
+
+  function resize() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    menuSnowCanvas.width = w;
+    menuSnowCanvas.height = h;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function depositSnow(x, r) {
+    const idx = Math.max(0, Math.min(BIN_COUNT - 1, Math.floor((x / Math.max(1, w)) * BIN_COUNT)));
+    const amt = r * 0.22;
+    bins[idx] = Math.min(MAX_SNOW_H, bins[idx] + amt);
+    if (idx > 0) bins[idx - 1] = Math.min(MAX_SNOW_H, bins[idx - 1] + amt * 0.55);
+    if (idx < BIN_COUNT - 1) bins[idx + 1] = Math.min(MAX_SNOW_H, bins[idx + 1] + amt * 0.55);
+  }
+
+  function frame(ts) {
+    if (!active) return;
+    const dt = lastT ? Math.min(0.05, (ts - lastT) / 1000) : 0.016;
+    lastT = ts;
+    const tSec = ts * 0.001;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1) Desenhar flocos caindo
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      f.y += f.vy * dt;
+      f.x += (f.vx + Math.sin(tSec * 1.1 + f.phase) * 18) * dt;
+      if (f.x < -8) f.x = w + 8;
+      if (f.x > w + 8) f.x = -8;
+
+      const binIdx = Math.max(0, Math.min(BIN_COUNT - 1, Math.floor((f.x / Math.max(1, w)) * BIN_COUNT)));
+      const groundY = h - bins[binIdx];
+      if (f.y >= groundY) {
+        depositSnow(f.x, f.r);
+        f.y = -6 - Math.random() * 24;
+        f.x = Math.random() * w;
+      }
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(241, 245, 249, ${f.alpha})`;
+      ctx.fill();
+    }
+
+    // Suavizacao sutil entre colunas para manter o monte organico e macio
+    for (let i = 1; i < BIN_COUNT - 1; i++) {
+      bins[i] = bins[i] * 0.96 + (bins[i - 1] + bins[i + 1]) * 0.02;
+    }
+
+    // 2) Desenhar camada de neve acumulada na base inferior da janela
+    const stepX = w / (BIN_COUNT - 1);
+    const grad = ctx.createLinearGradient(0, h - MAX_SNOW_H - 4, 0, h);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+    grad.addColorStop(0.55, 'rgba(226, 238, 252, 0.90)');
+    grad.addColorStop(1, 'rgba(191, 219, 254, 0.85)');
+
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, h - bins[0]);
+    for (let i = 0; i < BIN_COUNT - 1; i++) {
+      const x0 = i * stepX;
+      const y0 = h - bins[i];
+      const x1 = (i + 1) * stepX;
+      const y1 = h - bins[i + 1];
+      ctx.quadraticCurveTo(x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5);
+    }
+    ctx.lineTo(w, h - bins[BIN_COUNT - 1]);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    rafId = requestAnimationFrame(frame);
+  }
+
+  return {
+    setActive(on) {
+      const next = Boolean(on);
+      if (next === active) return;
+      active = next;
+      menuSnowCanvas.classList.toggle('hidden', !active);
+      if (active) {
+        lastT = 0;
+        rafId = requestAnimationFrame(frame);
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    },
+  };
+})();
 
 const screens = {
   title: document.getElementById('title-screen'),
@@ -257,6 +416,7 @@ function showScreen(name) {
 
   if (name === 'match') {
     stopBackgroundDemo();
+    menuSnowController.setActive(false);
     bgDemoLayer.classList.add('hidden');
     menuMusic.pause();
     menuMusic.currentTime = 0;
@@ -267,7 +427,10 @@ function showScreen(name) {
     supportersAudio.currentTime = 0;
     cityAudio.pause();
     cityAudio.currentTime = 0;
+    bellsAudio.pause();
+    bellsAudio.currentTime = 0;
     bgDemoLayer.classList.remove('hidden');
+    menuSnowController.setActive(name !== 'exit');
     if (name === 'exit') {
       menuMusic.pause();
       stopBackgroundDemo();
@@ -511,17 +674,35 @@ function syncQuickFocus() {
 }
 
 // Producao: Bairro (1º/2º no Campeonato) e Cyberpunk (1º no Campeonato) ficam bloqueadas em cinza ate desbloquear!
+// Atalhos de URL para testes rapidos: #neighborhood, #dystopia (ou #cyberpunk), ou combinados (#neighborhood,dystopia / #neighborhood,cyberpunk)
 const ARENA_TEST_UNLOCK_ALL = false;
+
+function getHashUnlockFlags() {
+  const raw = decodeURIComponent((window.location.hash || '').replace(/^#/, '')).toLowerCase();
+  const tokens = raw.split(/[,&+\s/|#]+/).filter(Boolean);
+  return {
+    suburbio: tokens.includes('neighborhood') || tokens.includes('bairro') || tokens.includes('suburbio'),
+    clandestino: tokens.includes('dystopia') || tokens.includes('cyberpunk'),
+  };
+}
 
 let quickArenaCursor = 0;
 
 function isArenaUnlocked(mode) {
   if (ARENA_TEST_UNLOCK_ALL) return true;
   if (mode === 'oficial') return true;
-  if (mode === 'suburbio') return Boolean(save.career.suburbioUnlocked);
-  if (mode === 'clandestino') return Boolean(save.career.clandestinoUnlocked);
+  const hashFlags = getHashUnlockFlags();
+  if (mode === 'suburbio') return Boolean(save.career.suburbioUnlocked || hashFlags.suburbio);
+  if (mode === 'clandestino') return Boolean(save.career.clandestinoUnlocked || hashFlags.clandestino);
   return true;
 }
+
+window.addEventListener('hashchange', () => {
+  if (currentScreen === 'quick') {
+    refreshQuickScreen();
+    syncQuickFocus();
+  }
+});
 
 let lockToastTimer = null;
 function showArenaLockNotice(mode) {
@@ -1067,11 +1248,15 @@ function setMatchPaused(paused) {
   if (engine.paused) {
     supportersAudio.pause();
     cityAudio.pause();
+    bellsAudio.pause();
     pauseFocusIdx = 0;
     syncOptionsUI();
     syncPauseFocus();
   } else {
-    if (save.settings.crowdOn) getActiveAmbientAudio().play().catch(() => {});
+    if (save.settings.crowdOn) {
+      getActiveAmbientAudio().play().catch(() => {});
+      syncBellsAmbience(false);
+    }
   }
 }
 

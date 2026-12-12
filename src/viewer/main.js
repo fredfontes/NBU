@@ -18,6 +18,7 @@ import {
   resolveClubKitColors,
 } from '../models/customGlbStore.js';
 import { generateBlenderPythonScript } from './blenderScriptGenerator.js';
+import { isChristmasEventActive } from '../game/seasonalEvents.js';
 
 const container = document.getElementById('canvas-container');
 const animListEl = document.getElementById('anim-list');
@@ -67,8 +68,10 @@ const btnKitToggle = document.getElementById('btn-kit-toggle');
 const autoUniformTol = document.getElementById('auto-uniform-tol');
 const autoTolVal = document.getElementById('auto-tol-val');
 
-// Musica tema dos menus tocando tambem no Estudio 3D (src/sounds/musics/menu.mp3)
-const studioMusic = new Audio('./src/sounds/musics/menu.mp3');
+// Musica tema dos menus tocando tambem no Estudio 3D (xmas.mp3 no Evento Natalino | menu.mp3 no resto do ano)
+const studioMusic = new Audio(
+  isChristmasEventActive() ? './src/sounds/musics/xmas.mp3' : './src/sounds/musics/menu.mp3'
+);
 studioMusic.loop = true;
 studioMusic.volume = 0.45;
 let studioMusicEnabled = true;
