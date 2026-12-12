@@ -68,6 +68,20 @@ menuMusic.loop = true;
 const supportersAudio = new Audio('./src/sounds/musics/supporters.mp3');
 supportersAudio.loop = true;
 
+const cityAudio = new Audio('./src/sounds/musics/city.mp3');
+cityAudio.loop = true;
+
+function usesCityAmbience() {
+  return Boolean(
+    activeMatchContext &&
+      (activeMatchContext.mode === 'clandestino' || activeMatchContext.mode === 'suburbio')
+  );
+}
+
+function getActiveAmbientAudio() {
+  return usesCityAmbience() ? cityAudio : supportersAudio;
+}
+
 const crowdStartAudio = new Audio('./src/sounds/effects/crowd_start.mp3');
 crowdStartAudio.preload = 'auto';
 
@@ -92,8 +106,21 @@ function stopCrowdFade() {
  */
 function playMatchStartCrowdSequence() {
   stopCrowdFade();
+  supportersAudio.pause();
+  supportersAudio.currentTime = 0;
+  cityAudio.pause();
+  cityAudio.currentTime = 0;
   if (!save.settings.crowdOn) return;
   const targetVol = save.settings.crowdVol;
+
+  // No cenario Cyberpunk (Rooftop) e na Quadra de Bairro, toca o ruido ambiente da cidade (city.mp3) em vez da torcida!
+  if (usesCityAmbience()) {
+    cityAudio.volume = Math.min(1, Math.max(0.28, targetVol * 1.25));
+    cityAudio.currentTime = 0;
+    cityAudio.play().catch(() => {});
+    return;
+  }
+
   crowdStartAudio.volume = Math.min(1, Math.max(0.45, targetVol * 1.5));
   crowdStartAudio.currentTime = 0;
   crowdStartAudio.play().catch(() => {});
@@ -123,6 +150,12 @@ function playMatchStartCrowdSequence() {
 
 function playMatchEndCrowdSound() {
   if (!save.settings.crowdOn) return;
+  if (usesCityAmbience()) {
+    // No Cyberpunk Rooftop e na Quadra de Bairro, mantem apenas o ambiente urbano (city.mp3)
+    cityAudio.volume = Math.min(1, Math.max(0.28, save.settings.crowdVol * 1.25));
+    cityAudio.play().catch(() => {});
+    return;
+  }
   // Mantem supporters.mp3 tocando junto com crowd_end.mp3!
   supportersAudio.volume = save.settings.crowdVol;
   supportersAudio.play().catch(() => {});
@@ -134,6 +167,7 @@ function playMatchEndCrowdSound() {
 function applyAudioSettings() {
   menuMusic.volume = save.settings.musicVol;
   supportersAudio.volume = save.settings.crowdVol;
+  cityAudio.volume = Math.min(1, Math.max(0.28, save.settings.crowdVol * 1.25));
   if (!save.settings.musicOn) {
     menuMusic.pause();
   } else if (currentScreen !== 'match' && currentScreen !== 'exit') {
@@ -141,8 +175,9 @@ function applyAudioSettings() {
   }
   if (!save.settings.crowdOn) {
     supportersAudio.pause();
+    cityAudio.pause();
   } else if (currentScreen === 'match') {
-    supportersAudio.play().catch(() => {});
+    getActiveAmbientAudio().play().catch(() => {});
   }
   if (engine) {
     engine.setSfxSettings(save.settings.sfxOn, save.settings.sfxVol);
@@ -219,6 +254,8 @@ function showScreen(name) {
     stopCrowdFade();
     supportersAudio.pause();
     supportersAudio.currentTime = 0;
+    cityAudio.pause();
+    cityAudio.currentTime = 0;
     bgDemoLayer.classList.remove('hidden');
     if (name === 'exit') {
       menuMusic.pause();
@@ -459,6 +496,38 @@ function syncQuickFocus() {
   if (startBtn) startBtn.classList.toggle('kbd-active', quickZone === 'footer' && quickFooterIdx === 3);
 }
 
+// Producao: Bairro (1º/2º no Campeonato) e Cyberpunk (1º no Campeonato) ficam bloqueadas em cinza ate desbloquear!
+const ARENA_TEST_UNLOCK_ALL = false;
+
+let quickArenaCursor = 0;
+
+function isArenaUnlocked(mode) {
+  if (ARENA_TEST_UNLOCK_ALL) return true;
+  if (mode === 'oficial') return true;
+  if (mode === 'suburbio') return Boolean(save.career.suburbioUnlocked);
+  if (mode === 'clandestino') return Boolean(save.career.clandestinoUnlocked);
+  return true;
+}
+
+let lockToastTimer = null;
+function showArenaLockNotice(mode) {
+  let toast = document.getElementById('quick-lock-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'quick-lock-toast';
+    toast.className = 'quick-lock-toast';
+    document.body.appendChild(toast);
+  }
+  if (mode === 'suburbio') {
+    toast.textContent = '🔒 Quadra de Bairro bloqueada! Termine o Campeonato em 1º ou 2º lugar para liberar.';
+  } else {
+    toast.textContent = '🔒 Arena Cyberpunk bloqueada! Vença o Campeonato (1º lugar) para liberar.';
+  }
+  toast.classList.add('show');
+  clearTimeout(lockToastTimer);
+  lockToastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+}
+
 function refreshQuickScreen() {
   const q = save.quickMatch;
   const homeClub = getClubByKey(q.homeKey);
@@ -508,7 +577,28 @@ function refreshQuickScreen() {
     },
   });
 
-  modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === q.mode));
+  modeButtons.forEach((b) => {
+    const m = b.dataset.mode;
+    const unlocked = isArenaUnlocked(m);
+    if (!unlocked && q.mode === m) {
+      q.mode = 'oficial';
+    }
+    b.classList.toggle('locked', !unlocked);
+    b.classList.toggle('active', m === q.mode && unlocked);
+    if (m === 'suburbio') {
+      b.innerHTML = save.career.suburbioUnlocked
+        ? 'Bairro'
+        : ARENA_TEST_UNLOCK_ALL
+        ? 'Bairro (Teste)'
+        : '<span class="mi mi-sm">lock</span> Bairro';
+    } else if (m === 'clandestino') {
+      b.innerHTML = save.career.clandestinoUnlocked
+        ? 'Cyberpunk'
+        : ARENA_TEST_UNLOCK_ALL
+        ? 'Cyberpunk (Teste)'
+        : '<span class="mi mi-sm">lock</span> Cyberpunk';
+    }
+  });
   formatButtons.forEach((b) => b.classList.toggle('active', b.dataset.format === q.format));
   timeButtons.forEach((b) => b.classList.toggle('active', Number(b.dataset.time) === q.halfMinutes));
   syncQuickFocus();
@@ -516,7 +606,12 @@ function refreshQuickScreen() {
 
 modeButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
-    save.quickMatch.mode = btn.dataset.mode;
+    const targetMode = btn.dataset.mode;
+    if (!isArenaUnlocked(targetMode)) {
+      showArenaLockNotice(targetMode);
+      return;
+    }
+    save.quickMatch.mode = targetMode;
     persistSave(save);
     refreshQuickScreen();
   });
@@ -538,6 +633,10 @@ timeButtons.forEach((btn) => {
 
 document.getElementById('btn-start-quick').addEventListener('click', () => {
   const q = save.quickMatch;
+  if (!isArenaUnlocked(q.mode)) {
+    q.mode = 'oficial';
+    persistSave(save);
+  }
   launchMatch({
     type: 'quick',
     homeKey: q.homeKey,
@@ -545,7 +644,12 @@ document.getElementById('btn-start-quick').addEventListener('click', () => {
     mode: q.mode,
     format: q.format,
     halfMinutes: q.halfMinutes,
-    roundLabel: q.mode === 'clandestino' ? 'CIRCUITO CLANDESTINO • SEM REGRAS' : 'PARTIDA RÁPIDA • REGRAS NCAA',
+    roundLabel:
+      q.mode === 'clandestino'
+        ? 'ROOFTOP CYBERPUNK • SEM REGRAS'
+        : q.mode === 'suburbio'
+        ? 'QUADRA DE BAIRRO • SUBÚRBIO'
+        : 'PARTIDA RÁPIDA • REGRAS NCAA',
   });
 });
 
@@ -948,11 +1052,12 @@ function setMatchPaused(paused) {
   }
   if (engine.paused) {
     supportersAudio.pause();
+    cityAudio.pause();
     pauseFocusIdx = 0;
     syncOptionsUI();
     syncPauseFocus();
   } else {
-    if (save.settings.crowdOn) supportersAudio.play().catch(() => {});
+    if (save.settings.crowdOn) getActiveAmbientAudio().play().catch(() => {});
   }
 }
 
@@ -962,9 +1067,16 @@ function toggleMatchPause() {
   setMatchPaused(!engine.paused);
 }
 
+function toggleCrowdSound() {
+  save.settings.crowdOn = !save.settings.crowdOn;
+  persistSave(save);
+  applyAudioSettings();
+  syncOptionsUI();
+}
+
 document.getElementById('btn-pause-resume')?.addEventListener('click', () => setMatchPaused(false));
 document.getElementById('btn-pause-filter')?.addEventListener('click', () => btnFilterCycle.click());
-document.getElementById('btn-pause-crowd')?.addEventListener('click', () => btnCrowdToggle.click());
+document.getElementById('btn-pause-crowd')?.addEventListener('click', toggleCrowdSound);
 document.getElementById('btn-pause-restart')?.addEventListener('click', () => {
   setMatchPaused(false);
   if (activeMatchContext) launchMatch(activeMatchContext);
@@ -1018,8 +1130,16 @@ function launchMatch(ctx) {
   hudHomeScore.textContent = '0';
   hudAwayScore.textContent = '0';
   hudClock.textContent = formatClock(halfSec);
-  hudModeTag.textContent = ctx.roundLabel || 'NBU • REGRAS NCAA';
-  hudModeTag.className = 'hud-mode-tag ' + (ctx.mode === 'clandestino' ? 'cyber' : 'oficial');
+  hudModeTag.textContent =
+    ctx.roundLabel ||
+    (ctx.mode === 'clandestino'
+      ? 'ROOFTOP CYBERPUNK • SEM REGRAS'
+      : ctx.mode === 'suburbio'
+      ? 'QUADRA DE BAIRRO • SUBÚRBIO'
+      : 'NBU • REGRAS NCAA');
+  hudModeTag.className =
+    'hud-mode-tag ' +
+    (ctx.mode === 'clandestino' ? 'cyber' : ctx.mode === 'suburbio' ? 'suburbio' : 'oficial');
 
   engine = new NbuMatchEngine({
     container: gameCanvasHost,
@@ -1179,21 +1299,35 @@ function launchMatch(ctx) {
         else save.career.losses += 1;
 
         if (ctx.type === 'tournament' && save.tournament) {
+          const wasFinal = save.tournament.currentRound === 'final';
           recordPlayerTournamentResult(save.tournament, score.home, score.away);
           if (save.tournament.status === 'champion') {
             save.career.titles += 1;
+            // 1º lugar no Campeonato: libera Quadra de Bairro E Rooftop Cyberpunk!
+            save.career.suburbioUnlocked = true;
             save.career.clandestinoUnlocked = true;
+          } else if (wasFinal) {
+            // 2º lugar (Vice-Campeão): libera apenas a Quadra de Bairro!
+            save.career.suburbioUnlocked = true;
           }
         }
         persistSave(save);
 
         const winClub = playerWon ? homeClub : awayClub;
-        matchEndTitle.textContent =
-          ctx.type === 'tournament' && save.tournament && save.tournament.status === 'champion'
-            ? `${homeClub.sigla} CAMPEÃO DA NBU!!`
-            : playerWon
-            ? `VITÓRIA DE ${winClub.sigla}!`
-            : `${winClub.sigla} VENCEU!`;
+        const isChampion =
+          ctx.type === 'tournament' && save.tournament && save.tournament.status === 'champion';
+        const isRunnerUp =
+          ctx.type === 'tournament' &&
+          save.tournament &&
+          save.tournament.status === 'eliminated' &&
+          save.tournament.currentRound === 'final';
+        matchEndTitle.textContent = isChampion
+          ? `${homeClub.sigla} CAMPEÃO DA NBU!! (BAIRRO + CYBERPUNK LIBERADAS!)`
+          : isRunnerUp
+          ? `VICE-CAMPEÃO DA NBU! (QUADRA DE BAIRRO LIBERADA!)`
+          : playerWon
+          ? `VITÓRIA DE ${winClub.sigla}!`
+          : `${winClub.sigla} VENCEU!`;
         matchEndScore.textContent = `${homeClub.sigla} ${score.home} × ${score.away} ${awayClub.sigla}`;
 
         // Renderizar tabela de estatisticas completas da partida
@@ -1226,7 +1360,7 @@ function launchMatch(ctx) {
         const isTourney = ctx.type === 'tournament';
         btnTourneyContinue.classList.toggle('hidden', !isTourney);
         btnRematch.classList.toggle('hidden', isTourney);
-        btnTryCyber.classList.toggle('hidden', isTourney || mode === 'clandestino');
+        btnTryCyber.classList.toggle('hidden', isTourney || mode === 'clandestino' || !save.career.clandestinoUnlocked);
         matchEndModal.classList.remove('hidden');
         modalFocusIdx = 0;
         syncModalFocus();
@@ -1254,12 +1388,9 @@ btnFilterCycle.addEventListener('click', () => {
   }
 });
 
-btnCrowdToggle.addEventListener('click', () => {
-  save.settings.crowdOn = !save.settings.crowdOn;
-  persistSave(save);
-  applyAudioSettings();
-  syncOptionsUI();
-});
+if (btnCrowdToggle) {
+  btnCrowdToggle.addEventListener('click', toggleCrowdSound);
+}
 
 document.getElementById('btn-restart-match').addEventListener('click', () => {
   if (activeMatchContext) launchMatch(activeMatchContext);
@@ -1448,9 +1579,16 @@ window.addEventListener('keydown', (e) => {
         document.getElementById('btn-start-quick').click();
       } else if (quickZone === 'footer') {
         if (quickFooterIdx === 0) {
-          q.mode = q.mode === 'oficial' ? 'clandestino' : 'oficial';
-          persistSave(save);
-          refreshQuickScreen();
+          const arenas = ['oficial', 'suburbio', 'clandestino'];
+          quickArenaCursor = (quickArenaCursor + 1) % arenas.length;
+          const nextMode = arenas[quickArenaCursor];
+          if (!isArenaUnlocked(nextMode)) {
+            showArenaLockNotice(nextMode);
+          } else {
+            q.mode = nextMode;
+            persistSave(save);
+            refreshQuickScreen();
+          }
         } else if (quickFooterIdx === 1) {
           const fmts = ['5v5', '3v3', '1v1'];
           q.format = fmts[(fmts.indexOf(q.format) + 1) % fmts.length];

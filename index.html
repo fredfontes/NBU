@@ -877,7 +877,47 @@
       border: 1px solid rgba(255, 255, 255, 0.25);
     }
     .hud-mode-tag.oficial { background: linear-gradient(90deg, #1d4ed8, #2563eb); }
+    .hud-mode-tag.suburbio { background: linear-gradient(90deg, #b45309, #ea580c); }
     .hud-mode-tag.cyber { background: linear-gradient(90deg, #db2777, #9333ea); }
+    .btn.locked {
+      background: rgba(51, 65, 85, 0.55) !important;
+      border-color: rgba(148, 163, 184, 0.35) !important;
+      color: #94a3b8 !important;
+      filter: grayscale(0.9);
+      opacity: 0.78;
+      box-shadow: none !important;
+    }
+    .btn.locked:hover {
+      opacity: 0.95;
+      border-color: rgba(250, 204, 21, 0.65) !important;
+    }
+    .quick-lock-toast {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%) skewX(-8deg) translateY(8px);
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96));
+      border: 2px solid var(--gold);
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 800;
+      color: #fef08a;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 40;
+      text-align: center;
+      max-width: 90vw;
+    }
+    .quick-lock-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) skewX(-8deg) translateY(0);
+    }
+
+    .match-top-hud { display: contents; }
 
     .top-actions {
       position: fixed;
@@ -1258,14 +1298,42 @@
       .title-logo { width: 164px; margin-left: 0; }
       .title-right-showcase { display: none; }
       .title-bottom-bar { font-size: 11px; padding: 8px 14px; }
-      .scoreboard { top: 8px; left: 8px; }
+      .match-top-hud {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: 6px 8px 0;
+        z-index: 26;
+        pointer-events: none;
+      }
+      .top-actions {
+        position: static;
+        order: 1;
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 4px;
+        pointer-events: auto;
+      }
+      .top-actions .btn { padding: 5px 8px; font-size: 11px; }
+      .scoreboard {
+        position: static;
+        order: 2;
+        transform: none;
+        pointer-events: auto;
+        max-width: 100%;
+      }
       .sb-team { padding: 4px 8px; gap: 6px; }
       .sb-score { font-size: 20px; min-width: 22px; }
       .sb-name { font-size: 11px; }
       .sb-shotclock { font-size: 20px; }
+      .hud-banner { top: 142px; font-size: 16px; padding: 8px 18px; }
       .stamina-box { width: 150px; padding: 4px 8px; bottom: 168px; left: 14px; }
-      .top-actions { top: 10px; right: 10px; gap: 4px; }
-      .top-actions .btn { padding: 6px 8px; font-size: 11px; }
       .modal-card { min-width: 290px; width: 90vw; padding: 20px; }
     }
   </style>
@@ -1358,7 +1426,8 @@
       <div class="option-group">
         <span class="option-label"><span class="mi mi-sm">stadium</span> Arena:</span>
         <button class="btn active" data-mode="oficial">Ginásio NBU</button>
-        <button class="btn cyber" data-mode="clandestino" title="Na versão final libera ao vencer o Campeonato; aberta agora para teste!">Cyberpunk (Teste)</button>
+        <button class="btn locked" data-mode="suburbio" title="Termine o Campeonato em 1º ou 2º lugar para liberar"><span class="mi mi-sm">lock</span> Bairro</button>
+        <button class="btn cyber locked" data-mode="clandestino" title="Vença o Campeonato (1º lugar) para liberar"><span class="mi mi-sm">lock</span> Cyberpunk</button>
       </div>
       <div class="option-group">
         <span class="option-label"><span class="mi mi-sm">groups</span> Jogadores:</span>
@@ -1525,43 +1594,44 @@
       <div class="stamina-track"><div id="hud-stamina-fill"></div></div>
     </div>
 
-    <div class="scoreboard">
-      <div class="scoreboard-bar">
-        <div class="sb-team" id="sb-home-box">
-          <div id="hud-home-shield"></div>
-          <div>
-            <div class="sb-name" id="hud-home-name">UFRJ-JETS</div>
-            <div class="sb-meta" id="hud-home-fouls">Faltas: 0</div>
+    <div class="match-top-hud">
+      <div class="scoreboard">
+        <div class="scoreboard-bar">
+          <div class="sb-team" id="sb-home-box">
+            <div id="hud-home-shield"></div>
+            <div>
+              <div class="sb-name" id="hud-home-name">UFRJ-JETS</div>
+              <div class="sb-meta" id="hud-home-fouls">Faltas: 0</div>
+            </div>
+            <span class="sb-score" id="hud-home-score">0</span>
           </div>
-          <span class="sb-score" id="hud-home-score">0</span>
-        </div>
-        <div class="sb-vs"><span>VS</span></div>
-        <div class="sb-team" id="sb-away-box">
-          <span class="sb-score" id="hud-away-score">0</span>
-          <div style="text-align:right;">
-            <div class="sb-name" id="hud-away-name">UNI-LOBOS</div>
-            <div class="sb-meta" id="hud-away-fouls">Faltas: 0</div>
+          <div class="sb-vs"><span>VS</span></div>
+          <div class="sb-team" id="sb-away-box">
+            <span class="sb-score" id="hud-away-score">0</span>
+            <div style="text-align:right;">
+              <div class="sb-name" id="hud-away-name">UNI-LOBOS</div>
+              <div class="sb-meta" id="hud-away-fouls">Faltas: 0</div>
+            </div>
+            <div id="hud-away-shield"></div>
           </div>
-          <div id="hud-away-shield"></div>
+          <div class="sb-shot-wing" title="Shot Clock NCAA (30s)">
+            <span class="sb-shotclock" id="hud-shotclock">30</span>
+          </div>
         </div>
-        <div class="sb-shot-wing" title="Shot Clock NCAA (30s)">
-          <span class="sb-shotclock" id="hud-shotclock">30</span>
+        <div class="sb-sub-row">
+          <div class="sb-clock">
+            <span id="hud-half">1ºT</span>
+            <span id="hud-clock">02:00</span>
+          </div>
+          <div class="hud-mode-tag oficial" id="hud-mode-tag">NBU PLAYOFFS • REGRAS NCAA</div>
         </div>
       </div>
-      <div class="sb-sub-row">
-        <div class="sb-clock">
-          <span id="hud-half">1ºT</span>
-          <span id="hud-clock">02:00</span>
-        </div>
-        <div class="hud-mode-tag oficial" id="hud-mode-tag">NBU PLAYOFFS • REGRAS NCAA</div>
-      </div>
-    </div>
 
-    <div class="top-actions">
-      <button id="btn-filter-cycle" class="btn active" title="Trocar filtro visual ao vivo (atalho: tecla F)"><span class="mi mi-sm">filter_vintage</span> Filtro: PS2 Arcade (F)</button>
-      <button id="btn-crowd-toggle" class="btn active"><span class="mi mi-sm">volume_up</span> Torcida: ON</button>
-      <button id="btn-restart-match" class="btn"><span class="mi mi-sm">restart_alt</span> Reiniciar</button>
-      <button id="btn-back-lobby" class="btn"><span class="mi mi-sm">exit_to_app</span> Sair</button>
+      <div class="top-actions">
+        <button id="btn-filter-cycle" class="btn active" title="Trocar filtro visual ao vivo (atalho: tecla F)"><span class="mi mi-sm">filter_vintage</span> Filtro: PS2 Arcade (F)</button>
+        <button id="btn-restart-match" class="btn"><span class="mi mi-sm">restart_alt</span> Reiniciar</button>
+        <button id="btn-back-lobby" class="btn"><span class="mi mi-sm">exit_to_app</span> Sair</button>
+      </div>
     </div>
 
     <div id="hud-banner" class="hud-banner"></div>

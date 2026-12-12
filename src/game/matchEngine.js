@@ -156,12 +156,15 @@ export class NbuMatchEngine {
     this.sfxDunk = new Audio('./src/sounds/effects/dunk.mp3');
     this.sfxDunk.preload = 'auto';
     this.sfxDunk.volume = 1.0;
+    this.sfxHoop = new Audio('./src/sounds/effects/hoop.mp3');
+    this.sfxHoop.preload = 'auto';
+    this.sfxHoop.volume = 0.72;
     this.sfxBlock = new Audio('./src/sounds/effects/block.mp3');
     this.sfxBlock.preload = 'auto';
-    this.sfxBlock.volume = 1.0;
+    this.sfxBlock.volume = 0.28;
     this.sfxSteal = new Audio('./src/sounds/effects/steal.mp3');
     this.sfxSteal.preload = 'auto';
-    this.sfxSteal.volume = 1.0;
+    this.sfxSteal.volume = 0.28;
     this.sfxSupportersNormal = new Audio('./src/sounds/effects/supporters_normal.mp3');
     this.sfxSupportersNormal.preload = 'auto';
     this.sfxSupportersNormal.volume = 0.85;
@@ -214,15 +217,22 @@ export class NbuMatchEngine {
 
   _initScene() {
     const isCyber = this.mode === 'clandestino';
+    const isSuburb = this.mode === 'suburbio';
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(isCyber ? '#070914' : '#121826');
-    this.scene.fog = new THREE.Fog(isCyber ? '#070914' : '#121826', 24, 52);
+    const bgHex = isCyber ? '#0a0616' : isSuburb ? '#d97a54' : '#121826';
+    const fogHex = isCyber ? '#140a24' : isSuburb ? '#c97654' : '#121826';
+    this.scene.background = new THREE.Color(bgHex);
+    this.scene.fog = new THREE.Fog(
+      fogHex,
+      isCyber ? 32 : isSuburb ? 36 : 24,
+      isCyber ? 132 : isSuburb ? 115 : 52
+    );
 
     this.camera = new THREE.PerspectiveCamera(
       40,
       this.container.clientWidth / Math.max(1, this.container.clientHeight),
       0.1,
-      100
+      isCyber ? 220 : isSuburb ? 165 : 100
     );
     this.camera.position.set(0, 8.8, 13.8);
 
@@ -232,20 +242,23 @@ export class NbuMatchEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = isCyber ? 1.12 : 1.08;
+    this.renderer.toneMappingExposure = isCyber ? 1.12 : isSuburb ? 1.06 : 1.08;
     this.container.innerHTML = '';
     this.container.appendChild(this.renderer.domElement);
 
-    // Iluminacao contrastada do ginasio ou arena cyberpunk
+    // Iluminacao contrastada do ginasio, fim de tarde no bairro ou rooftop cyberpunk
     const hemi = new THREE.HemisphereLight(
-      isCyber ? '#67e8f9' : '#fff9f0',
-      isCyber ? '#1e1b4b' : '#4a3525',
-      isCyber ? 0.72 : 0.95
+      isCyber ? '#67e8f9' : isSuburb ? '#fde68a' : '#fff9f0',
+      isCyber ? '#1e1b4b' : isSuburb ? '#573b2c' : '#4a3525',
+      isCyber ? 0.72 : isSuburb ? 0.92 : 0.95
     );
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(isCyber ? '#f0abfc' : '#fff8ed', isCyber ? 1.65 : 1.95);
-    sun.position.set(-4, 15, 9);
+    const sun = new THREE.DirectionalLight(
+      isCyber ? '#f0abfc' : isSuburb ? '#ffd199' : '#fff8ed',
+      isCyber ? 1.65 : isSuburb ? 2.10 : 1.95
+    );
+    sun.position.set(isSuburb ? -10 : -4, isSuburb ? 11 : 15, isSuburb ? 7 : 9);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 2;
@@ -281,43 +294,50 @@ export class NbuMatchEngine {
 
   _initReflection() {
     const isCyber = this.mode === 'clandestino';
-    this.mirrorCamera = new THREE.PerspectiveCamera(40, this.camera.aspect, 0.1, 100);
+    this.mirrorCamera = new THREE.PerspectiveCamera(40, this.camera.aspect, 0.1, isCyber ? 220 : 100);
     this.reflectionRT = new THREE.WebGLRenderTarget(640, 360, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       depthBuffer: true,
     });
 
-    const refW = COURT_BOUNDS.halfLength * 2;
-    const refD = COURT_BOUNDS.halfWidth * 2;
+    const refW = COURT_BOUNDS.halfLength * 2 + 1.4;
+    const refD = COURT_BOUNDS.halfWidth * 2 + 1.4;
+    this.mirrorMatrix = new THREE.Matrix4();
     this.reflectionMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
       uniforms: {
         uReflectionMap: { value: this.reflectionRT.texture },
-        uOpacity: { value: isCyber ? 0.22 : 0.30 },
+        uOpacity: { value: isCyber ? 0.24 : 0.30 },
+        uMirrorMatrix: { value: this.mirrorMatrix },
       },
       vertexShader: `
-        varying vec4 vClipPos;
+        uniform mat4 uMirrorMatrix;
+        varying vec4 vMirrorClip;
         varying vec2 vUv;
         void main() {
           vUv = uv;
-          vClipPos = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          gl_Position = vClipPos;
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vMirrorClip = uMirrorMatrix * worldPos;
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
         }
       `,
       fragmentShader: `
         uniform sampler2D uReflectionMap;
         uniform float uOpacity;
-        varying vec4 vClipPos;
+        varying vec4 vMirrorClip;
         varying vec2 vUv;
         void main() {
-          vec2 screenUV = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
-          vec2 refUV = vec2(screenUV.x, 1.0 - screenUV.y);
+          vec2 refUV = (vMirrorClip.xy / vMirrorClip.w) * 0.5 + 0.5;
+          if (refUV.x < 0.0 || refUV.x > 1.0 || refUV.y < 0.0 || refUV.y > 1.0) discard;
           vec4 refl = texture2D(uReflectionMap, clamp(refUV, 0.002, 0.998));
           // Suaviza levemente nas bordas da quadra e destaca brilho do verniz
-          float edgeX = smoothstep(0.0, 0.04, vUv.x) * smoothstep(1.0, 0.96, vUv.x);
-          float edgeY = smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
+          float edgeX = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
+          float edgeY = smoothstep(0.0, 0.03, vUv.y) * smoothstep(1.0, 0.97, vUv.y);
           float luma = dot(refl.rgb, vec3(0.299, 0.587, 0.114));
           float alpha = uOpacity * edgeX * edgeY * (0.65 + 0.55 * luma);
           gl_FragColor = vec4(refl.rgb * 1.06, clamp(alpha, 0.0, 0.48));
@@ -327,7 +347,7 @@ export class NbuMatchEngine {
 
     this.reflectionMesh = new THREE.Mesh(new THREE.PlaneGeometry(refW, refD), this.reflectionMat);
     this.reflectionMesh.rotation.x = -Math.PI / 2;
-    this.reflectionMesh.position.y = 0.007;
+    this.reflectionMesh.position.y = 0.008;
     this.reflectionMesh.renderOrder = 2;
     this.scene.add(this.reflectionMesh);
   }
@@ -481,20 +501,29 @@ export class NbuMatchEngine {
     // No modo PS2 realca levemente o reflexo brilhante do verniz da quadra!
     if (this.reflectionMat) {
       const isCyber = this.mode === 'clandestino';
-      this.reflectionMat.uniforms.uOpacity.value =
-        this.renderFilter === 'ps2' ? (isCyber ? 0.28 : 0.36) : isCyber ? 0.22 : 0.30;
+      const isSuburb = this.mode === 'suburbio';
+      this.reflectionMat.uniforms.uOpacity.value = isSuburb
+        ? 0.14
+        : this.renderFilter === 'ps2'
+        ? isCyber
+          ? 0.28
+          : 0.36
+        : isCyber
+        ? 0.22
+        : 0.30;
     }
   }
 
   setCourtReflection(enabled) {
     this.courtReflection = Boolean(enabled);
     if (this.reflectionMesh) {
-      this.reflectionMesh.visible = this.courtReflection;
+      // Quadra de cimento do bairro e totalmente fosca -> sem reflexo!
+      this.reflectionMesh.visible = this.mode !== 'suburbio' && this.courtReflection;
     }
   }
 
   _renderReflectionPass() {
-    if (!this.courtReflection || !this.reflectionRT || !this.reflectionMesh) return;
+    if (this.mode === 'suburbio' || !this.courtReflection || !this.reflectionRT || !this.reflectionMesh) return;
 
     // Espelhar camera exatamente em relacao ao plano y = 0 da quadra
     this.mirrorCamera.fov = this.camera.fov;
@@ -505,16 +534,22 @@ export class NbuMatchEngine {
     this.mirrorCamera.position.set(this.camera.position.x, -this.camera.position.y, this.camera.position.z);
     this.mirrorCamera.up.set(0, 1, 0);
     this.mirrorCamera.lookAt(this.cameraTarget.x, -this.cameraTarget.y, this.cameraTarget.z);
+    this.mirrorCamera.updateMatrixWorld();
+    this.mirrorMatrix.multiplyMatrices(this.mirrorCamera.projectionMatrix, this.mirrorCamera.matrixWorldInverse);
+    this.reflectionMat.uniforms.uMirrorMatrix.value.copy(this.mirrorMatrix);
 
-    // Esconder pisos e aneis de HUD durante o passe de reflexo
+    // Esconder pisos, estruturas abaixo do rooftop e aneis de HUD durante o passe de reflexo
     const prevFloorVis = this.court.floor.visible;
     const prevOuterVis = this.court.outerFloor.visible;
+    const underMeshes = this.court.underCourtMeshes || [];
+    const prevUnderVis = underMeshes.map((m) => m.visible);
     const prevPassRingVis = this.passTargetRing ? this.passTargetRing.visible : false;
     const prevPlayerRings = this.players.map((p) => p.ring.visible);
     const prevPlayerNames = this.players.map((p) => (p.nameTag ? p.nameTag.visible : false));
 
     this.court.floor.visible = false;
     this.court.outerFloor.visible = false;
+    for (const m of underMeshes) m.visible = false;
     this.reflectionMesh.visible = false;
     if (this.passTargetRing) this.passTargetRing.visible = false;
     for (const p of this.players) {
@@ -530,6 +565,9 @@ export class NbuMatchEngine {
     // Restaurar visibilidade original
     this.court.floor.visible = prevFloorVis;
     this.court.outerFloor.visible = prevOuterVis;
+    underMeshes.forEach((m, idx) => {
+      m.visible = prevUnderVis[idx];
+    });
     this.reflectionMesh.visible = true;
     if (this.passTargetRing) this.passTargetRing.visible = prevPassRingVis;
     this.players.forEach((p, idx) => {
@@ -672,6 +710,7 @@ export class NbuMatchEngine {
       stunTimer: 0,
       noBlockTimer: 0,
       sprintEndTimer: 0,
+      protectingBall: false,
       personalFouls: 0,
       isInboundPass: false,
       inboundTarget: null,
@@ -855,6 +894,8 @@ export class NbuMatchEngine {
 
     group.add(legL, legR, shoeL, shoeR, torso, head, hair, whistle, armL, armR);
     group.position.set(0, 0, -7.85);
+    // Juiz so aparece no Ginasio Oficial (Bairro e Cyberpunk nao tem juiz do lado de fora!)
+    group.visible = this.mode === 'oficial';
     this.scene.add(group);
 
     this.referee = {
@@ -974,8 +1015,9 @@ export class NbuMatchEngine {
       p.animProgress = 0;
     }
 
-    // Posiciona o juiz no circulo central segurando a bola
+    // Posiciona o juiz no circulo central segurando a bola (apenas no Ginasio Oficial)
     if (this.referee) {
+      this.referee.group.visible = this.mode === 'oficial';
       this.referee.pos.set(0, 0, -1.08);
       this.referee.targetPos.set(0, 0, -1.08);
       this.referee.group.position.copy(this.referee.pos);
@@ -1145,7 +1187,7 @@ export class NbuMatchEngine {
             this.ball.carrierId = winner.id;
             this.freeBallMesh.visible = false;
             if (winner.team === 'home') this.activeHomeId = winner.id;
-            this._playSfx(this.sfxSneakerReception);
+            this._playSfx(this.sfxSteal);
             this._notifyBanner(`TIP-OFF! ${firstName} SEGUROU A BOLA!`, winner.team === 'home' ? 'score' : 'info');
             t.phase = 'landing';
             t.winnerId = winner.id;
@@ -1155,8 +1197,7 @@ export class NbuMatchEngine {
             const nearMate = mates[0];
             this._launchTipOffTap(winner, nearMate, false);
             if (winner.team === 'home') this.activeHomeId = nearMate.id;
-            this.sfxBounce.volume = 0.42;
-            this._playSfx(this.sfxBounce);
+            this._playSfx(this.sfxSteal);
             this._notifyBanner(
               `TIP-OFF! TAPA CURTO PARA ${(nearMate.name || 'TIME').split(' ')[0].toUpperCase()}!`,
               winner.team === 'home' ? 'score' : 'info'
@@ -1168,8 +1209,7 @@ export class NbuMatchEngine {
             const farMate = mates[0];
             this._launchTipOffTap(winner, farMate, true);
             if (winner.team === 'home') this.activeHomeId = farMate.id;
-            this.sfxBounce.volume = 0.48;
-            this._playSfx(this.sfxBounce);
+            this._playSfx(this.sfxSteal);
             this._notifyBanner(
               `TIP-OFF! TAPA LONGO PARA ${(farMate.name || 'DEFESA').split(' ')[0].toUpperCase()}!`,
               winner.team === 'home' ? 'score' : 'info'
@@ -1948,12 +1988,15 @@ export class NbuMatchEngine {
     player.targetFacing = player.facing;
 
     const hasBallOpp = this.ball.state === 'held' && this.ball.carrierId === opp.id;
+    // Andar ou correr segurando E protege a bola e reduz a chance de roubo (~42% menos chance!)
+    const protectMult = opp.protectingBall ? 0.58 : 1.0;
 
     if (this.mode === 'clandestino') {
-      // MODO CIRCUITO CLANDESTINO (SEM REGRAS): Bote agressivo liberado!
-      if (hasBallOpp && Math.random() < (facingOpp ? 0.72 : 0.45)) {
+      // MODO CIRCUITO CLANDESTINO (SEM FALTAS): Bote liberado, porem balanceado para ser justo e divertido!
+      const rawClandChance = facingOpp && inFrontOfOpp ? 0.36 : facingOpp ? 0.24 : 0.12;
+      if (hasBallOpp && Math.random() < rawClandChance * protectMult) {
         opp.pos.addScaledVector(toOpp, 0.55);
-        opp.stunTimer = 0.65;
+        opp.stunTimer = 0.55;
         this.ball.carrierId = player.id;
         this.ball.pickupLock = 0.3;
         if (player.team === 'home') this.activeHomeId = player.id;
@@ -1965,7 +2008,7 @@ export class NbuMatchEngine {
       return;
     }
 
-    // MODO NBU OFICIAL: Criterios reais para roubo limpo vs falta de roubo vs bote no vazio!
+    // MODO NBU OFICIAL / BAIRRO: Criterios reais para roubo limpo vs falta de roubo vs bote no vazio!
     let stealChance = 0.16;
     let foulChance = 0.48;
     if (hasBallOpp && restedFromSprint && facingOpp && inFrontOfOpp) {
@@ -1979,6 +2022,7 @@ export class NbuMatchEngine {
       stealChance = 0;
       foulChance = 0.28;
     }
+    stealChance *= protectMult;
 
     const roll = Math.random();
     if (hasBallOpp && roll < stealChance) {
@@ -2126,11 +2170,13 @@ export class NbuMatchEngine {
       this._playSfx(this.sfxTwoPoints);
     }
 
-    // Torcida em euforia: 3pts, assistencias e enterradas -> supporters_wow.mp3 | cestas normais -> supporters_normal.mp3
-    if (isDunk || points === 3 || isAssist) {
-      this._playSfx(this.sfxSupportersWow);
-    } else {
-      this._playSfx(this.sfxSupportersNormal);
+    // Torcida em euforia (apenas no Ginasio Oficial; no Bairro e no Rooftop Cyberpunk toca o ambiente urbano city.mp3!)
+    if (this.mode === 'oficial') {
+      if (isDunk || points === 3 || isAssist) {
+        this._playSfx(this.sfxSupportersWow);
+      } else {
+        this._playSfx(this.sfxSupportersNormal);
+      }
     }
 
     this.crowdHype = 1.0;
@@ -2388,6 +2434,8 @@ export class NbuMatchEngine {
 
     // Movimentacao livre com aceleracao suave e giro interpolado
     const moving = mx !== 0 || mz !== 0;
+    // Andar ou correr segurando E protege a bola, reduzindo a chance de roubo!
+    player.protectingBall = Boolean(hasBall && moving && holdingE);
     if (moving) {
       const len = Math.hypot(mx, mz);
       mx /= len;
@@ -2595,9 +2643,9 @@ export class NbuMatchEngine {
         return;
       }
 
-      if (this.mode === 'clandestino' && distToCarrier < 1.35 && player.aiCooldown <= 0 && Math.random() < 0.025) {
+      if (this.mode === 'clandestino' && distToCarrier < 1.35 && player.aiCooldown <= 0 && Math.random() < 0.0045) {
         this._startStealAttempt(player);
-        player.aiCooldown = 2.0;
+        player.aiCooldown = 4.2;
         return;
       }
 
@@ -2663,6 +2711,7 @@ export class NbuMatchEngine {
           // Falhou na ponte aerea: bola bate no aro e sobra pro rebote!
           this.ball.state = 'loose';
           this.ball.vel.set(-Math.sign(this.ball.shotTargetX) * 3.0, 3.6, (Math.random() - 0.5) * 3.4);
+          this._playSfx(this.sfxHoop);
           this._notifyBanner('PONTE AÉREA NO ARO! REBOTE!', 'info');
           return;
         }
@@ -2716,6 +2765,7 @@ export class NbuMatchEngine {
           // Quique metalico real na borda do aro para rebote!
           this.ball.state = 'loose';
           this.ball.vel.set(-Math.sign(this.ball.shotTargetX) * 2.5, 3.4, (Math.random() - 0.5) * 2.6);
+          this._playSfx(this.sfxHoop);
           this._notifyBanner('REBOTE!', 'info');
         }
       }
@@ -2809,8 +2859,8 @@ export class NbuMatchEngine {
         }
       }
 
-      // REGRAS TEMPORAIS OFICIAIS DA NCAA (Modo Oficial)
-      if (this.mode === 'oficial') {
+      // REGRAS TEMPORAIS OFICIAIS DA NCAA (Modo Oficial e Quadra de Bairro)
+      if (this.mode !== 'clandestino') {
         const carrier = this._getCarrier();
         // 1) Shot Clock 30 segundos NCAA
         this.ncaa.shotClock = Math.max(0, this.ncaa.shotClock - dt);

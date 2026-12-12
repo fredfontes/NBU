@@ -34,6 +34,7 @@ export const DEFAULT_SAVE = {
     titles: 0,
     wins: 0,
     losses: 0,
+    suburbioUnlocked: false,
     clandestinoUnlocked: false,
   },
   tournament: null,
