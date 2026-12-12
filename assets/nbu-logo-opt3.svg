@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="hexBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="60%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#090d1a"/>
+    </linearGradient>
+    <linearGradient id="fireGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="45%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+    <linearGradient id="cyanEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Hexagono esportivo cinetico -->
+  <polygon points="256,20 462,138 462,374 256,492 50,374 50,138"
+           fill="url(#hexBg)" stroke="url(#cyanEdge)" stroke-width="18" stroke-linejoin="round"/>
+  <polygon points="256,46 438,150 438,362 256,466 74,362 74,150"
+           fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4"/>
+
+  <!-- Rastro cinetico diagonal de fogo/velocidade -->
+  <path d="M88 330 L282 126 L362 152 L148 378 Z" fill="url(#fireGrad)" opacity="0.92"/>
+  <path d="M126 392 L352 162 L396 184 L196 410 Z" fill="#facc15" opacity="0.45"/>
+
+  <!-- Bola de basquete em velocidade no topo direito -->
+  <circle cx="348" cy="144" r="64" fill="url(#fireGrad)" stroke="#ffffff" stroke-width="8"/>
+  <path d="M286 144 H410 M348 82 V206 M306 102 Q348 144 306 186 M390 102 Q348 144 390 186"
+        fill="none" stroke="#0f172a" stroke-width="6.5"/>
+
+  <!-- Wordmark NBU bold italico estilo PS2 Arcade -->
+  <g transform="skewX(-12) translate(54, 0)">
+    <text x="242" y="338" text-anchor="middle" fill="#090d1a" stroke="#090d1a" stroke-width="22"
+          font-family="Impact, Arial Black, sans-serif" font-weight="900" font-size="136" letter-spacing="8">NBU</text>
+    <text x="236" y="332" text-anchor="middle" fill="#ffffff" stroke="#38bdf8" stroke-width="4"
+          font-family="Impact, Arial Black, sans-serif" font-weight="900" font-size="136" letter-spacing="8">NBU</text>
+  </g>
+
+  <!-- Subtitulo limpo -->
+  <text x="256" y="408" text-anchor="middle" fill="#fde047"
+        font-family="Arial Black, sans-serif" font-weight="900" font-size="24" letter-spacing="6">HOOPS BRASIL</text>
+</svg>

@@ -1,0 +1,27 @@
+{
+  "modo_renderizacao": "threejs-3d-realtime",
+  "modelo": "NBU_Player_Official_Rig",
+  "total_movimentos": 20,
+  "animacoes": {
+    "idle": { "duracao_s": 1.60, "loop": true, "com_bola": false, "expressao": "focado", "hit_frames": {} },
+    "andando": { "duracao_s": 0.95, "loop": true, "com_bola": false, "expressao": "focado", "hit_frames": { "stepL": 0.25, "stepR": 0.75 } },
+    "correndo": { "duracao_s": 0.58, "loop": true, "com_bola": false, "expressao": "esforco", "hit_frames": { "stepL": 0.25, "stepR": 0.75 } },
+    "idle_bola": { "duracao_s": 0.65, "loop": true, "com_bola": true, "expressao": "focado", "hit_frames": { "dribbleBounce": 0.50 } },
+    "andando_bola": { "duracao_s": 0.95, "loop": true, "com_bola": true, "expressao": "focado", "hit_frames": { "steps": [0.25, 0.75], "dribbleBounce": 0.50 } },
+    "correndo_bola": { "duracao_s": 0.62, "loop": true, "com_bola": true, "expressao": "esforco", "hit_frames": { "steps": [0.25, 0.75], "dribbleBounce": 0.50 } },
+    "marcando_defesa": { "duracao_s": 1.10, "loop": true, "com_bola": false, "expressao": "esforco", "hit_frames": {} },
+    "toco_defesa": { "duracao_s": 0.95, "loop": false, "com_bola": false, "expressao": "intenso", "hit_frames": { "blockApex": 0.48 } },
+    "passe_curto_duas_maos": { "duracao_s": 0.85, "loop": false, "com_bola": true, "expressao": "focado", "hit_frames": { "release": 0.45 } },
+    "lancamento_longo_uma_mao": { "duracao_s": 1.05, "loop": false, "com_bola": true, "expressao": "esforco", "hit_frames": { "release": 0.52 } },
+    "arremesso": { "duracao_s": 1.15, "loop": false, "com_bola": true, "expressao": "esforco", "hit_frames": { "release": 0.52 } },
+    "enterrada_duas_maos": { "duracao_s": 1.25, "loop": false, "com_bola": true, "expressao": "intenso", "hit_frames": { "takeoff": 0.20, "rimSlam": 0.62 } },
+    "enterrada_tabela_uma_mao": { "duracao_s": 1.45, "loop": false, "com_bola": true, "expressao": "intenso", "hit_frames": { "boardToss": 0.18, "catchAir": 0.48, "rimSlam": 0.68 } },
+    "enterrada_debaixo_perna": { "duracao_s": 1.45, "loop": false, "com_bola": true, "expressao": "intenso", "hit_frames": { "underLegPass": 0.45, "rimSlam": 0.72 } },
+    "enterrada_costas_180": { "duracao_s": 1.40, "loop": false, "com_bola": true, "expressao": "intenso", "hit_frames": { "spinMid": 0.46, "rimSlam": 0.68 } },
+    "comemoracao_vitoria_1": { "duracao_s": 1.35, "loop": true, "com_bola": false, "expressao": "comemoracao", "hit_frames": { "peak": 0.42 } },
+    "comemoracao_vitoria_2": { "duracao_s": 1.50, "loop": true, "com_bola": false, "expressao": "comemoracao", "hit_frames": { "beat1": 0.25, "beat2": 0.50 } },
+    "comemoracao_vitoria_3": { "duracao_s": 1.45, "loop": true, "com_bola": false, "expressao": "comemoracao", "hit_frames": { "spinApex": 0.50 } },
+    "comemoracao_cesta": { "duracao_s": 1.25, "loop": false, "com_bola": false, "expressao": "comemoracao", "hit_frames": { "pump": 0.45 } },
+    "comemoracao_toco": { "duracao_s": 1.30, "loop": false, "com_bola": false, "expressao": "comemoracao", "hit_frames": { "wag": 0.50 } }
+  }
+}

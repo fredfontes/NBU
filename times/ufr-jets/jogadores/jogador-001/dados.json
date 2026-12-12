@@ -1,0 +1,16 @@
+{
+  "id": "jogador-001",
+  "clube": "UFR-JETS",
+  "nome": "Lucas 'Jato' Almeida",
+  "numero": 11,
+  "posicao": "Ala-Armador (SG)",
+  "altura_cm": 192,
+  "pele": "moreno",
+  "atributos": {
+    "arremesso": 86,
+    "enterrada": 91,
+    "passe": 82,
+    "velocidade": 89,
+    "defesa": 80
+  }
+}

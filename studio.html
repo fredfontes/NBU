@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NBU — Estúdio de Animações 3D (20 Movimentos Oficiais)</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-panel: rgba(15, 20, 32, 0.90);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #3b82f6;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #ffffff;
+      color: var(--text);
+    }
+    #canvas-container { position: fixed; inset: 0; }
+    .hud-left {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      width: 286px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      z-index: 10;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 9px;
+    }
+    .brand h1 {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+    }
+    .control-group { display: flex; flex-direction: column; gap: 5px; }
+    .control-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, select {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover, select:hover { background: rgba(255, 255, 255, 0.14); }
+    button.active {
+      background: var(--accent);
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    select { width: 100%; background: #171e2e; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .hud-right {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 300px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 10;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    }
+    .anim-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .anim-btn {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 9px;
+      font-size: 11px;
+    }
+    .anim-cat {
+      font-size: 9px;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.15);
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .anim-btn.active .anim-cat {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    .labels-overlay {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 9;
+    }
+    .model-pill {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+    }
+    .scrubber-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <aside class="hud-left">
+    <div class="brand">
+      <h1>NBU — 20 Movimentos</h1>
+      <span class="badge">3D Tempo Real</span>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Reprodução</div>
+      <div class="btn-row">
+        <button id="btn-play" class="active">Pausar</button>
+        <button data-speed="0.25">0.25x</button>
+        <button data-speed="0.5">0.5x</button>
+        <button data-speed="1" class="active">1x</button>
+      </div>
+      <input id="timeline-slider" type="range" min="0" max="1000" value="0" />
+      <div class="scrubber-meta">
+        <span id="anim-phase">Fase: 0%</span>
+        <span id="anim-expr-tag">Expressão: Focado</span>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Câmera</div>
+      <div class="btn-row" id="cam-buttons">
+        <button data-cam="ref" class="active">Ângulo 3/4</button>
+        <button data-cam="full">Frente</button>
+        <button data-cam="side">Lateral</button>
+        <button data-cam="busto">Busto</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Clube / Uniforme</div>
+      <select id="club-select"></select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Tom de Pele</div>
+      <select id="skin-select"></select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Tipo de Cabelo (7 Estilos)</div>
+      <select id="hair-style-select"></select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Cor do Cabelo</div>
+      <select id="hair-color-select"></select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">Inspeção</div>
+      <div class="btn-row">
+        <button id="btn-wireframe">Wireframe: OFF</button>
+        <button id="btn-turntable">Girar: OFF</button>
+        <button id="btn-bg">Fundo: Claro</button>
+        <button id="btn-studio-music" class="active">Música: ON</button>
+      </div>
+      <a href="./index.html" style="display:block; text-align:center; text-decoration:none; background:rgba(59,130,246,0.22); color:#93c5fd; border:1px solid rgba(59,130,246,0.45); border-radius:8px; padding:6px 9px; font-size:11px; font-weight:700; margin-top:4px;">← Voltar para a Partida</a>
+    </div>
+  </aside>
+
+  <aside class="hud-right">
+    <div class="control-label">Catálogo Oficial (PRD Item 6.1)</div>
+    <div class="anim-list" id="anim-list"></div>
+  </aside>
+
+  <div class="labels-overlay" id="labels-overlay"></div>
+
+  <script type="module" src="./src/viewer/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="nbaClip">
+      <rect x="92" y="28" width="328" height="456" rx="56"/>
+    </clipPath>
+    <linearGradient id="blueSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e40af"/>
+      <stop offset="100%" stop-color="#0f2557"/>
+    </linearGradient>
+    <linearGradient id="redSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fundo externo branco limpo -->
+  <rect x="76" y="12" width="360" height="488" rx="68" fill="#ffffff"/>
+
+  <!-- Metades azul e vermelha estilo liga oficial -->
+  <g clip-path="url(#nbaClip)">
+    <rect x="92" y="28" width="166" height="456" fill="url(#blueSide)"/>
+    <rect x="256" y="28" width="164" height="456" fill="url(#redSide)"/>
+
+    <!-- Silhueta estilizada do jogador driblando/saltando dividindo as cores -->
+    <path d="M276 78 C292 78 304 90 304 106 C304 122 292 134 276 134 C260 134 248 122 248 106 C248 90 260 78 276 78 Z
+             M256 142 C278 140 304 150 322 174 L356 206 C364 214 362 228 352 234 C342 240 330 236 322 226 L296 198
+             L288 262 L338 338 C346 350 342 366 330 374 C318 380 302 376 294 364 L256 306 L220 388 L220 484
+             L174 484 L182 368 L212 284 L204 220 L166 254 C156 262 142 260 136 250 C130 240 132 226 142 218
+             L194 166 C210 150 232 144 256 142 Z" fill="#ffffff"/>
+
+    <!-- Bola de basquete na mao esquerda -->
+    <circle cx="352" cy="252" r="28" fill="#ffffff"/>
+    <path d="M326 252 H378 M352 226 V278" stroke="#991b1b" stroke-width="3.5" fill="none"/>
+
+    <!-- Faixa inferior NBU -->
+    <rect x="92" y="388" width="328" height="96" fill="rgba(7, 13, 28, 0.88)"/>
+    <text x="256" y="458" text-anchor="middle" fill="#ffffff"
+          font-family="Impact, Arial Black, sans-serif" font-weight="900" font-size="78" letter-spacing="10">NBU</text>
+  </g>
+</svg>

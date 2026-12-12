@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 460" width="512" height="460">
+  <defs>
+    <linearGradient id="nbuOuterGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+    <linearGradient id="nbuNavy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172c5e"/>
+      <stop offset="100%" stop-color="#071024"/>
+    </linearGradient>
+    <linearGradient id="nbuLetterGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="52%" stop-color="#fef3c7"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="nbuFlameGlow" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="60%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#facc15"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Escudo principal estilo Varsity Arcade (moldura dourada/laranja + fundo azul-marinho profundo) -->
+  <path d="M54 38 L458 38 L478 242 L448 338 L256 436 L64 338 L34 242 Z"
+        fill="url(#nbuNavy)" stroke="url(#nbuOuterGold)" stroke-width="16" stroke-linejoin="round"/>
+
+  <!-- Borda interna clara sutil -->
+  <path d="M72 56 L440 56 L458 238 L432 324 L256 414 L80 324 L54 238 Z"
+        fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Letras NBU estilo Varsity Chiseled (alto impacto, branco -> ouro) -->
+  <text x="256" y="218" text-anchor="middle"
+        fill="url(#nbuLetterGrad)" stroke="#071024" stroke-width="22" paint-order="stroke" stroke-linejoin="round"
+        font-family="'Russo One', Impact, 'Arial Black', sans-serif" font-weight="900" font-size="168" letter-spacing="6">NBU</text>
+  <text x="256" y="218" text-anchor="middle"
+        fill="none" stroke="url(#nbuOuterGold)" stroke-width="4" stroke-linejoin="round"
+        font-family="'Russo One', Impact, 'Arial Black', sans-serif" font-weight="900" font-size="168" letter-spacing="6">NBU</text>
+
+  <!-- Faixa curva NOVO BASQUETE UNIVERSITARIO -->
+  <path d="M40 258 Q256 226 472 258 L460 322 Q256 290 52 322 Z"
+        fill="#081228" stroke="url(#nbuFlameGlow)" stroke-width="9" stroke-linejoin="round"/>
+  <text x="256" y="295" text-anchor="middle" fill="#f8fafc"
+        font-family="'Barlow Condensed', Impact, Arial, sans-serif" font-weight="800" font-size="34" letter-spacing="2.8">NOVO BASQUETE UNIVERSITÁRIO</text>
+
+  <!-- Bandeira do Brasil estilizada na ponta inferior do escudo -->
+  <g transform="translate(256, 358)">
+    <path d="M-74 -24 Q0 -34 74 -24 L58 22 L0 50 L-58 22 Z" fill="#15803d" stroke="#facc15" stroke-width="5" stroke-linejoin="round"/>
+    <polygon points="0,-20 48,4 0,28 -48,4" fill="#facc15"/>
+    <circle cx="0" cy="4" r="14" fill="#1d4ed8"/>
+    <path d="M-13 2 Q0 -3 13 6" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+  </g>
+</svg>
