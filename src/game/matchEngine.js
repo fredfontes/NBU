@@ -2161,7 +2161,8 @@ export class NbuMatchEngine {
       this._playSfx(this.sfxSteal);
       this._notifyBanner('ROUBO DE BOLA LIMPO!!', 'score');
     } else if (roll < stealChance + foulChance) {
-      // FALTA DE ROUBO (Reach-in Foul NCAA)
+      // FALTA DE ROUBO (Reach-in Foul) -> Apito do juiz!
+      this._playSfx(this.sfxWhistle);
       opp.pos.addScaledVector(toOpp, 0.55);
       opp.stunTimer = 0.55;
       opp.actionLock = 0;
