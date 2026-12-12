@@ -1291,8 +1291,10 @@
     .touch-btn.t-special { background: rgba(219, 39, 119, 0.80); border-color: #fbcfe8; }
     .touch-btn.t-def { background: rgba(71, 85, 105, 0.80); border-color: #cbd5e1; }
 
+    .mobile-only-pause { display: none; }
     /* RESPONSIVO / MOBILE ADAPTATIVO */
     @media (max-width: 960px), (pointer: coarse) {
+      .mobile-only-pause { display: inline-flex; }
       #mobile-controls { display: block; }
       .controls-bar { display: none !important; }
       .dunk-prompt { bottom: 162px; font-size: 11px; text-align: center; max-width: 86vw; }
@@ -1731,6 +1733,7 @@
       <div class="top-actions">
         <button id="btn-filter-cycle" class="btn active" title="Trocar filtro visual ao vivo (atalho: tecla F)"><span class="mi mi-sm">filter_vintage</span> Filtro: PS2 Arcade (F)</button>
         <button id="btn-restart-match" class="btn"><span class="mi mi-sm">restart_alt</span> Reiniciar</button>
+        <button id="btn-pause-match" class="btn mobile-only-pause" title="Pausar e abrir menu rápido (ESC)"><span class="mi mi-sm">pause</span> Pausa</button>
         <button id="btn-back-lobby" class="btn"><span class="mi mi-sm">exit_to_app</span> Sair</button>
       </div>
     </div>

@@ -1411,6 +1411,15 @@ if (btnCrowdToggle) {
   btnCrowdToggle.addEventListener('click', toggleCrowdSound);
 }
 
+const btnPauseMatch = document.getElementById('btn-pause-match');
+if (btnPauseMatch) {
+  btnPauseMatch.addEventListener('click', () => {
+    if (currentScreen === 'match' && matchEndModal.classList.contains('hidden')) {
+      toggleMatchPause();
+    }
+  });
+}
+
 document.getElementById('btn-restart-match').addEventListener('click', () => {
   if (activeMatchContext) launchMatch(activeMatchContext);
 });
