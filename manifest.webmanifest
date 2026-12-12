@@ -1,20 +1,27 @@
 {
   "name": "NBU — Novo Basquete Universitário",
   "short_name": "NBU Basquete",
-  "description": "Basquete Universitário Brasileiro em 3D Low-Poly estilo Arcade com 16 clubes, Campeonato Playoffs estilo NBA e Arena Clandestina.",
+  "description": "Basquete Universitário Brasileiro em 3D Low-Poly estilo Arcade com 16 clubes, Campeonato Playoffs estilo NBA e 3 arenas.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "orientation": "landscape",
   "background_color": "#090e1c",
   "theme_color": "#1d4ed8",
   "categories": ["games", "sports"],
   "icons": [
     {
+      "src": "./assets/nbu-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "./assets/nbu-logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

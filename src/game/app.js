@@ -30,10 +30,21 @@ const btnMenuInstall = document.getElementById('btn-menu-install');
 
 function isRunningStandalonePWA() {
   return (
+    window.matchMedia('(display-mode: fullscreen)').matches ||
     window.matchMedia('(display-mode: standalone)').matches ||
     window.navigator.standalone === true
   );
 }
+
+// Quando instalado como PWA (Desktop ou Mobile), ativa Fullscreen real no primeiro toque/clique!
+function tryEnterPwaFullscreen() {
+  if (!isRunningStandalonePWA()) return;
+  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+}
+window.addEventListener('pointerdown', tryEnterPwaFullscreen, { once: true });
+window.addEventListener('keydown', tryEnterPwaFullscreen, { once: true });
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -468,7 +479,25 @@ document.getElementById('btn-menu-tourney').addEventListener('click', () => {
 document.getElementById('btn-menu-options').addEventListener('click', () => showScreen('options'));
 document.getElementById('btn-menu-exit').addEventListener('click', () => {
   persistSave(save);
-  showScreen('exit');
+  const confirmed = window.confirm('Deseja sair do NBU? Todo o seu progresso foi salvo automaticamente.');
+  if (!confirmed) return;
+
+  // Tenta fechar o PWA instalado ou a aba do navegador diretamente dentro do gesto do usuario
+  try {
+    window.open('', '_self', '');
+    window.close();
+  } catch {
+    // ignore
+  }
+  try {
+    window.top.close();
+  } catch {
+    // ignore
+  }
+  // Caso o navegador bloqueie o fechamento automatico em abas abertas manualmente, exibe a tela de despedida
+  setTimeout(() => {
+    if (!window.closed) showScreen('exit');
+  }, 180);
 });
 
 // ============================================================
@@ -649,7 +678,7 @@ document.getElementById('btn-start-quick').addEventListener('click', () => {
         ? 'ROOFTOP CYBERPUNK • SEM REGRAS'
         : q.mode === 'suburbio'
         ? 'QUADRA DE BAIRRO • SUBÚRBIO'
-        : 'PARTIDA RÁPIDA • REGRAS NCAA',
+        : 'PARTIDA RÁPIDA • OFICIAL',
   });
 });
 
@@ -1136,7 +1165,7 @@ function launchMatch(ctx) {
       ? 'ROOFTOP CYBERPUNK • SEM REGRAS'
       : ctx.mode === 'suburbio'
       ? 'QUADRA DE BAIRRO • SUBÚRBIO'
-      : 'NBU • REGRAS NCAA');
+      : 'NBU • OFICIAL');
   hudModeTag.className =
     'hud-mode-tag ' +
     (ctx.mode === 'clandestino' ? 'cyber' : ctx.mode === 'suburbio' ? 'suburbio' : 'oficial');
@@ -1189,6 +1218,7 @@ function launchMatch(ctx) {
         tipOffAction,
         dunkChargeActive,
         dunkChargeTime,
+        dunkChargeIs3Pt,
         isSuperSprint,
       }) => {
         hudHomeScore.textContent = String(score.home);
@@ -1212,7 +1242,7 @@ function launchMatch(ctx) {
           staminaLabel.textContent = isSuperSprint ? 'SPRINT!' : 'TURBO';
         }
 
-        // Medidor visual da carga do botao D no garrafao (zona verde: 0.8s a 1.8s = Enterrada!)
+        // Medidor visual da carga do botao D (zona verde 0.8s-1.8s: Enterrada na regiao de 2 pts | Bonus 3 pts fora!)
         if (hudDunkMeter && hudDunkMeterFill) {
           if (dunkChargeActive) {
             const pct = Math.min(100, (dunkChargeTime / 2.15) * 100);
@@ -1220,7 +1250,11 @@ function launchMatch(ctx) {
             hudDunkMeter.className = `dunk-meter show${inSweetSpot ? ' sweet' : ''}`;
             hudDunkMeterFill.style.width = `${pct.toFixed(1)}%`;
             if (hudDunkMeterLabel) {
-              hudDunkMeterLabel.textContent = inSweetSpot ? 'SOLTE D AGORA! ENTERRADA!' : 'SEGURE D (0.8s–1.8s)';
+              if (dunkChargeIs3Pt) {
+                hudDunkMeterLabel.textContent = inSweetSpot ? 'SOLTE D AGORA! BOLA DE 3!' : 'MIRA 3 PTS (0.8s–1.8s)';
+              } else {
+                hudDunkMeterLabel.textContent = inSweetSpot ? 'SOLTE D AGORA! ENTERRADA!' : 'SEGURE D (0.8s–1.8s)';
+              }
             }
             if (hudDunkMeterSec) {
               hudDunkMeterSec.textContent = `${dunkChargeTime.toFixed(1)}s`;

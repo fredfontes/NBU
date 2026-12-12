@@ -803,7 +803,7 @@ export function applyAnimationPose(rig, animId, tRaw, { autoExpression = true, m
       const cock = bell(t, 0.22, 0.58);
       const slam = smoothstep(0.52, 0.68, t) * (1 - smoothstep(0.80, 0.96, t));
 
-      rig.root.position.y = air * 0.74;
+      rig.root.position.y = air * 1.32; // antes: 0.74 -> 1.12 (salto mais alto para cravar de cima para baixo!)
       rig.hips.position.y = 0.88 - dip * 0.22;
       rig.torso.rotation.x = dip * 0.28 - cock * 0.32 + slam * 0.42;
 
@@ -844,7 +844,7 @@ export function applyAnimationPose(rig, animId, tRaw, { autoExpression = true, m
       const air = bell(t, 0.28, 0.92);
       const slam = smoothstep(0.58, 0.72, t) * (1 - smoothstep(0.84, 0.98, t));
 
-      rig.root.position.y = air * 0.76;
+      rig.root.position.y = air * 1.35; // antes: 0.76 -> 1.14 (salto mais alto para cravar de cima para baixo!)
       rig.hips.position.y = 0.88 - bell(t, 0.18, 0.32) * 0.20;
       rig.torso.rotation.x = -air * 0.18 + slam * 0.36;
       rig.torso.rotation.y = -air * 0.28 + slam * 0.45;
@@ -896,7 +896,7 @@ export function applyAnimationPose(rig, animId, tRaw, { autoExpression = true, m
       if (t < 0.31) {
         // Fase 1: Decolagem explosiva + voo flutuante estilo Jumpman + arco da mao direita ate o aro!
         const rise = Math.sin(flight * Math.PI * 0.5);
-        rig.root.position.y = rise * 1.04;
+        rig.root.position.y = rise * 1.36; // antes: 1.04 -> 1.18 (voo mais alto antes de cravar para baixo no aro!)
         rig.hips.position.y = 0.88 - dip * 0.24;
         if (rig.abdomen) rig.abdomen.rotation.x = dip * 0.18 - rise * 0.16 + slam * 0.26;
         rig.torso.rotation.x = dip * 0.20 - rise * 0.18 + slam * 0.32;
@@ -985,7 +985,7 @@ export function applyAnimationPose(rig, animId, tRaw, { autoExpression = true, m
       const passPhase = bell(t, 0.30, 0.58);
       const slam = smoothstep(0.62, 0.76, t) * (1 - smoothstep(0.86, 0.98, t));
 
-      rig.root.position.y = air * 0.84;
+      rig.root.position.y = air * 1.36; // antes: 0.84 -> 1.16 (salto mais alto para cravar de cima para baixo!)
       rig.hips.position.y = 0.88 - dip * 0.22;
       rig.torso.rotation.x = passPhase * 0.38 - slam * 0.10;
 
@@ -1032,7 +1032,7 @@ export function applyAnimationPose(rig, animId, tRaw, { autoExpression = true, m
       const spin = smoothstep(0.22, 0.64, t) * Math.PI; // 0 -> 180 graus!
       const slam = smoothstep(0.58, 0.74, t) * (1 - smoothstep(0.86, 0.98, t));
 
-      rig.root.position.y = air * 0.78;
+      rig.root.position.y = air * 1.28; // antes: 0.78 (elevado para cravar de costas claramente acima do aro!)
       rig.root.rotation.y = spin;
       rig.hips.position.y = 0.88 - dip * 0.22;
       rig.torso.rotation.x = dip * 0.25 - air * 0.32 - slam * 0.22; // arqueia para tras para cravar de costas

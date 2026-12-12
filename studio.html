@@ -131,8 +131,25 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       padding: 6px 9px;
       font-size: 11px;
+    }
+    .anim-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .anim-cmd {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #fde047;
+      opacity: 0.92;
+      letter-spacing: 0.02em;
+    }
+    .anim-btn.active .anim-cmd {
+      color: #fef08a;
     }
     .anim-cat {
       font-size: 9px;
@@ -228,6 +245,17 @@
     </div>
 
     <div class="control-group">
+      <div class="control-label">Modelo Personalizado (.GLB)</div>
+      <div class="btn-row">
+        <button id="btn-import-glb" style="background:rgba(249,115,22,0.22); border-color:rgba(249,115,22,0.55); color:#fed7aa;">Importar .GLB</button>
+        <button id="btn-glb-use-match" class="active" style="display:none;">Na Partida: ON</button>
+        <button id="btn-glb-reset" style="display:none;">Padrão</button>
+      </div>
+      <input id="glb-file-input" type="file" accept=".glb,.gltf" style="display:none;" />
+      <div id="glb-status" style="font-size:10px; color:var(--muted); line-height:1.3;">Usando modelo oficial NBU</div>
+    </div>
+
+    <div class="control-group">
       <div class="control-label">Inspeção</div>
       <div class="btn-row">
         <button id="btn-wireframe">Wireframe: OFF</button>
@@ -240,7 +268,7 @@
   </aside>
 
   <aside class="hud-right">
-    <div class="control-label">Catálogo Oficial (PRD Item 6.1)</div>
+    <div class="control-label">Catálogo</div>
     <div class="anim-list" id="anim-list"></div>
   </aside>
 

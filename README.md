@@ -10,6 +10,16 @@
 </p>
 
 <p align="center">
+  <a href="https://nbu.randomplay.me">
+    <img src="https://img.shields.io/badge/▶_JOGAR_AGORA-nbu.randomplay.me-ea580c?style=for-the-badge" alt="Jogar Agora em nbu.randomplay.me" />
+  </a>
+</p>
+
+<p align="center">
+  🕹️ <strong>Jogue direto no navegador:</strong> <a href="https://nbu.randomplay.me">https://nbu.randomplay.me</a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Three.js-3D%20WebGL-000000?style=for-the-badge&logo=threedotjs&logoColor=white" alt="Three.js" />
   <img src="https://img.shields.io/badge/PWA-Instalável-1d4ed8?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA" />
   <img src="https://img.shields.io/badge/Zero--Build-ES%20Modules-f97316?style=for-the-badge&logo=javascript&logoColor=white" alt="Zero Build" />
@@ -32,7 +42,7 @@
 - **🎞️ Filtros Visuais & Câmeras ao Vivo:**
   - Tecla **`F`** alterna filtros em tempo real: **PS2 Arcade** (padrão), **Low-Poly HD**, **Bordas Pixeladas** e **PSX (PS1)**.
   - Tecla **`C`** alterna câmeras: **Live** (diagonal dinâmica, padrão), **Lateral** (transmissão ampla) e **Jogo** (mais próxima).
-- **📏 Regras NCAA + Ação Arcade:**
+- **📏 Regras Oficiais + Ação Arcade:**
   - **Tip-Off interativo** com countdown `3-2-1`, juiz no círculo central e disputa aérea por altura + ataque.
   - Shot Clock (`30s` / `20s` rebote ofensivo), Backcourt (`10s` e volta de bola), `3s` no garrafão, bônus de faltas coletivas (`7ª` e `10ª`), limite de 5 faltas pessoais e reposições orgânicas de fundo e lateral.
   - Estatísticas completas ao final da partida (2 Pts, 3 Pts, Enterradas, Assistências, Roubos, Tocos, Rebotes e Faltas).

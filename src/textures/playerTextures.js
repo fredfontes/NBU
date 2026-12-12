@@ -344,7 +344,7 @@ export function createUnifiedTorsoTexture(palette = CLUB_PALETTES.REFERENCIA, sk
   drawArmhole(0.25);
   drawArmhole(0.75);
 
-  // Numero da camisa estampado no peito (u = 0.50) e nas costas (u = 0 / 1)
+  // Numero da camisa estampado no peito (u = 0.50) e nas costas (u = 0 / 1), logo acima da divisao abdomem/torax!
   if (jerseyNumber !== null && jerseyNumber !== undefined && jerseyNumber !== '') {
     const numStr = String(jerseyNumber);
     ctx.save();
@@ -354,19 +354,19 @@ export function createUnifiedTorsoTexture(palette = CLUB_PALETTES.REFERENCIA, sk
     ctx.fillStyle = palette.primary;
     ctx.strokeStyle = palette.accent || '#0f172a';
 
-    // Frente (centro do peito: x = 256, y = 312)
-    ctx.font = '900 102px "Russo One", Impact, "Arial Black", sans-serif';
-    ctx.lineWidth = 7;
-    ctx.strokeText(numStr, w * 0.5, h * 0.62);
-    ctx.fillText(numStr, w * 0.5, h * 0.62);
+    // Frente (peito, logo acima da divisao abdomem/torax: x = 256, y = 215)
+    ctx.font = '900 92px "Russo One", Impact, "Arial Black", sans-serif';
+    ctx.lineWidth = 6.5;
+    ctx.strokeText(numStr, w * 0.5, h * 0.42);
+    ctx.fillText(numStr, w * 0.5, h * 0.42);
 
-    // Costas (costura u = 0 / 1 -> desenha em x = 0 e x = w para emendar perfeito!)
-    ctx.font = '900 122px "Russo One", Impact, "Arial Black", sans-serif';
-    ctx.lineWidth = 8;
-    ctx.strokeText(numStr, 0, h * 0.59);
-    ctx.fillText(numStr, 0, h * 0.59);
-    ctx.strokeText(numStr, w, h * 0.59);
-    ctx.fillText(numStr, w, h * 0.59);
+    // Costas (parte superior do torax, costura u = 0 / 1 -> desenha em x = 0 e x = w para emendar perfeito!)
+    ctx.font = '900 108px "Russo One", Impact, "Arial Black", sans-serif';
+    ctx.lineWidth = 7.5;
+    ctx.strokeText(numStr, 0, h * 0.39);
+    ctx.fillText(numStr, 0, h * 0.39);
+    ctx.strokeText(numStr, w, h * 0.39);
+    ctx.fillText(numStr, w, h * 0.39);
     ctx.restore();
   }
 
@@ -963,8 +963,18 @@ export function createBasketballTexture() {
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext('2d');
 
-  // Base laranja texturizada
-  paintWovenCloth(ctx, w, h, '#d95b16', 2, 0.04);
+  // Base laranja oficial da bola de basquete (#F65A04)
+  ctx.fillStyle = '#F65A04';
+  ctx.fillRect(0, 0, w, h);
+
+  // Textura sutil de granulado (pebbles) mantendo fielmente o tom #F65A04
+  for (let y = 0; y < h; y += 3) {
+    for (let x = 0; x < w; x += 3) {
+      const n = ((x * 37 + y * 17) % 11) / 11;
+      ctx.fillStyle = n > 0.55 ? 'rgba(255, 168, 92, 0.14)' : 'rgba(150, 44, 0, 0.14)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
 
   // Costuras pretas (equador + meridianos + curvas laterais)
   ctx.strokeStyle = '#191412';

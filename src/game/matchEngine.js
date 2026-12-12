@@ -9,6 +9,7 @@ import {
 import { createBasketballTexture } from '../textures/playerTextures.js';
 import { resolveMatchKits } from '../data/clubs.js';
 import { COURT_BOUNDS, buildCourtEnvironment } from './courts.js';
+import { loadCustomGlbRecord, parseCustomGlb, instantiateCustomGlb } from '../models/customGlbStore.js';
 
 function animDuration(id) {
   const m = ANIMATION_CATALOG.find((a) => a.id === id);
@@ -197,6 +198,7 @@ export class NbuMatchEngine {
     this._initReflection();
     this._initPostProcessing();
     this._initEntities();
+    this._applyCustomGlbIfEnabled();
     this._initReferee();
     this._bindEvents();
     this.setRenderFilter(this.renderFilter);
@@ -819,6 +821,26 @@ export class NbuMatchEngine {
     this.cameraMode = mode || 'live';
   }
 
+  _applyCustomGlbIfEnabled() {
+    loadCustomGlbRecord()
+      .then(async (rec) => {
+        if (this.disposed || !rec || !rec.buffer || rec.useInMatch === false) return;
+        const parsed = await parseCustomGlb(rec.buffer);
+        if (this.disposed) return;
+        for (const p of this.players) {
+          const teamCol = p.team === 'home' ? this.homeClub.primary : this.awayClub.primary;
+          const inst = instantiateCustomGlb(parsed, teamCol);
+          inst.group.scale.set(1, THREE.MathUtils.clamp(p.height / 1.98, 0.94, 1.09), 1);
+          p.model.group.visible = false;
+          p.anchor.add(inst.group);
+          p.customGlb = inst;
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso para o modelo padrao NBU
+      });
+  }
+
   _initReferee() {
     const group = new THREE.Group();
 
@@ -1120,8 +1142,8 @@ export class NbuMatchEngine {
           t.homeJumped = true;
           if (homeJumper) {
             homeJumper.jumpVy = 6.35;
-            homeJumper.animId = 'toco';
-            homeJumper.animProgress = 0.22;
+            homeJumper.animId = 'toco_defesa';
+            homeJumper.animProgress = 0.24;
           }
           this._playSfx(this.sfxSneakerRun);
         }
@@ -1136,8 +1158,8 @@ export class NbuMatchEngine {
         t.awayJumped = true;
         if (awayJumper) {
           awayJumper.jumpVy = 6.25;
-          awayJumper.animId = 'toco';
-          awayJumper.animProgress = 0.22;
+          awayJumper.animId = 'toco_defesa';
+          awayJumper.animProgress = 0.24;
         }
       }
 
@@ -1314,6 +1336,12 @@ export class NbuMatchEngine {
         : player.pos.x <= -COURT_BOUNDS.halfLength + COURT_BOUNDS.keyDepth + 0.6;
     const inZ = Math.abs(player.pos.z) <= COURT_BOUNDS.keyHalfWidth + 0.5;
     return inX && inZ;
+  }
+
+  _isInTwoPointRegion(player) {
+    const hoopX = this._getTargetHoopX(player.team);
+    const dist = Math.hypot(hoopX - player.pos.x, -player.pos.z);
+    return dist <= COURT_BOUNDS.threePtRadius && Math.abs(player.pos.z) <= COURT_BOUNDS.cornerThreeZ;
   }
 
   /**
@@ -1608,7 +1636,7 @@ export class NbuMatchEngine {
     if (message) this._notifyBanner(message, 'info');
   }
 
-  _startJumpShot(player) {
+  _startJumpShot(player, perfectTiming = false) {
     const hoopX = this._getTargetHoopX(player.team);
     const dx = hoopX - player.pos.x;
     const dz = 0 - player.pos.z;
@@ -1629,7 +1657,8 @@ export class NbuMatchEngine {
       const luckProb = Math.max(0.08, 0.22 - contested * 0.45);
       willScore = Math.random() < luckProb;
     } else {
-      const baseProb = pts === 3 ? 0.58 : 0.78;
+      // Manter D pressionado entre 0,8s e 1,8s aumenta significativamente a chance da bola de 3 pontos (e 2 pts)!
+      const baseProb = pts === 3 ? (perfectTiming ? 0.86 : 0.58) : perfectTiming ? 0.90 : 0.78;
       willScore = Math.random() < Math.max(0.22, baseProb - contested);
     }
 
@@ -1637,16 +1666,20 @@ export class NbuMatchEngine {
     player.animId = 'arremesso';
     player.animProgress = 0;
     player.actionLock = animDuration('arremesso') * 0.92;
-    player.actionMeta = { released: false, hoopX, pts, willScore, isBehindBackboard };
+    player.actionMeta = { released: false, hoopX, pts, willScore, isBehindBackboard, perfectTiming };
   }
 
-  _startSpecialDunk(player, dunkAnimId, label) {
+  _startSpecialDunk(player, dunkAnimId, label, opts = {}) {
     const hoopX = this._getTargetHoopX(player.team);
     const dx = hoopX - player.pos.x;
     const dz = 0 - player.pos.z;
     player.facing = Math.atan2(dx, dz);
 
     const isJordan = dunkAnimId === 'enterrada_jordan';
+    const willScore = opts.willScore !== undefined ? opts.willScore : true;
+    const willBeBlocked = Boolean(opts.willBeBlocked);
+    const blockerId = opts.blockerId || null;
+
     player.actionType = 'dunk';
     player.animId = dunkAnimId;
     player.animProgress = 0;
@@ -1656,11 +1689,14 @@ export class NbuMatchEngine {
       endPos: new THREE.Vector3(hoopX - Math.sign(hoopX) * (isJordan ? 0.44 : 0.65), 0, 0),
       moveEndAt: isJordan ? 0.29 : 0.65,
       scoreAt: isJordan ? 0.30 : 0.66,
-      extraDelayMs: isJordan ? 2150 : 0,
+      extraDelayMs: isJordan && willScore && !willBeBlocked ? 2150 : 0,
       scored: false,
+      willScore,
+      willBeBlocked,
+      blockerId,
       hoopX,
     };
-    this._notifyBanner(label, 'dunk');
+    if (label) this._notifyBanner(label, 'dunk');
   }
 
   /**
@@ -1921,22 +1957,22 @@ export class NbuMatchEngine {
       player.targetVel.set(0, 0, 0);
       player.actionMeta = { moveKind, attackDir, bounced: false };
     } else if (moveKind === 'dodge_up') {
-      // Q + Cima: Esquivada explosiva para a lateral superior (-Z)!
+      // Q + Cima: Esquivada controlada para a lateral superior (-Z)
       player.animId = 'drible_esquiva_esq';
       player.actionLock = animDuration('drible_esquiva_esq');
       player.facing = Math.atan2(attackDir * 0.45, -1);
       player.targetFacing = player.facing;
-      player.vel.set(attackDir * 2.4, 0, -6.8);
-      player.targetVel.copy(player.vel);
+      player.vel.set(attackDir * 1.35, 0, -4.1);
+      player.targetVel.set(0, 0, 0);
       player.actionMeta = { moveKind, attackDir, bounced: false };
     } else {
-      // Q + Baixo: Esquivada explosiva para a lateral inferior (+Z)!
+      // Q + Baixo: Esquivada controlada para a lateral inferior (+Z)
       player.animId = 'drible_esquiva_dir';
       player.actionLock = animDuration('drible_esquiva_dir');
       player.facing = Math.atan2(attackDir * 0.45, 1);
       player.targetFacing = player.facing;
-      player.vel.set(attackDir * 2.4, 0, 6.8);
-      player.targetVel.copy(player.vel);
+      player.vel.set(attackDir * 1.35, 0, 4.1);
+      player.targetVel.set(0, 0, 0);
       player.actionMeta = { moveKind, attackDir, bounced: false };
     }
 
@@ -2050,7 +2086,7 @@ export class NbuMatchEngine {
       const teamF = this.ncaa.fouls[player.team];
       const bonusPts = teamF >= 10 ? 2 : teamF >= 7 ? 2 : 0;
       const bonusLabel =
-        teamF >= 10 ? ' • DOUBLE BONUS (+2 PTS)' : teamF >= 7 ? ' • BÔNUS NCAA (+2 PTS)' : ' • LATERAL';
+        teamF >= 10 ? ' • DOUBLE BONUS (+2 PTS)' : teamF >= 7 ? ' • BÔNUS (+2 PTS)' : ' • LATERAL';
 
       if (bonusPts > 0) {
         if (opp.team === 'home') this.score.home += bonusPts;
@@ -2106,6 +2142,7 @@ export class NbuMatchEngine {
     this.ball.shotPoints = meta.pts;
     this.ball.shotWillScore = meta.willScore;
     this.ball.shotBehindBoard = Boolean(meta.isBehindBackboard);
+    this.ball.shotPerfect = Boolean(meta.perfectTiming);
     this.ball.swishTimer = 0;
     this.ball.pickupLock = 0.35;
     this.freeBallMesh.position.copy(start);
@@ -2251,7 +2288,7 @@ export class NbuMatchEngine {
     if (this.keys.has('ArrowUp')) mz -= 1;
     if (this.keys.has('ArrowDown')) mz += 1;
 
-    // Acoes com botao D (Arremesso | Enterrada carregada 1.5s-2.5s no garrafao | Enterradas Especiais E+D | Toco)
+    // Acoes com botao D (Arremesso | Carga 0.8s-1.8s desde a regiao de 2 pts p/ Enterrada ou fora dos 3 pts p/ Bonus 3pts! | E+D Especiais | Toco)
     if (!hasBall && this.dunkCharge.active) {
       this.dunkCharge.active = false;
       this.dunkCharge.holdTime = 0;
@@ -2264,15 +2301,56 @@ export class NbuMatchEngine {
         this.dunkCharge.active = false;
         this.dunkCharge.holdTime = 0;
 
+        const inTwoPt = this._isInTwoPointRegion(player);
+        const hoopX = this._getTargetHoopX(player.team);
+        const distRim = Math.hypot(hoopX - player.pos.x, -player.pos.z);
+
         if (ht < 0.35) {
-          // Apenas tocou o botao D -> arremesso normal!
-          this._startJumpShot(player);
-        } else if (ht >= 0.80 && ht <= 1.80 && this._isInsideOpponentKey(player)) {
-          // Tempo perfeito (0.8s a 1.8s) no garrafao sem E -> Enterrada Classica (ex E+D+Frente)!
-          this._startSpecialDunk(player, 'enterrada_tabela_uma_mao', 'ENTERRADA NO GARRAFÃO!');
+          // Apenas tocou o botao D -> arremesso normal instantaneo!
+          this._startJumpShot(player, false);
+        } else if (ht >= 0.80 && ht <= 1.80) {
+          if (inTwoPt) {
+            // Entrou na regiao de 2 pontos segurando D e soltou no tempo certo (0.8s..1.8s) -> TENTA ENTERRAR!
+            // 1) Verifica se soltou perto/dentro do garrafao (longe demais pode cair antes e bater no aro!)
+            const inKey = this._isInsideOpponentKey(player);
+            const distSuccessProb = inKey || distRim <= 4.8 ? 0.92 : distRim <= 6.2 ? 0.46 : 0.20;
+
+            // 2) Verifica marcacao frontal no caminho ate a cesta (marcador pode saltar e dar TOCO!)
+            const toHoop = new THREE.Vector3(hoopX - player.pos.x, 0, -player.pos.z).normalize();
+            const frontalDef = this.players.find((o) => {
+              if (o.team === player.team || o.noBlockTimer > 0 || o.stunTimer > 0) return false;
+              const toDef = new THREE.Vector3(o.pos.x - player.pos.x, 0, o.pos.z - player.pos.z);
+              const dDef = toDef.length();
+              if (dDef < 0.2 || dDef > 2.8) return false;
+              return toDef.divideScalar(dDef).dot(toHoop) > 0.45;
+            });
+
+            let willBeBlocked = false;
+            let blockerId = null;
+            if (frontalDef) {
+              if (frontalDef.actionLock <= 0) this._startBlock(frontalDef);
+              const defBonus = ((frontalDef.stats?.defesa || 78) - 75) * 0.006;
+              const blockProb = THREE.MathUtils.clamp((inKey ? 0.32 : 0.54) + defBonus, 0.20, 0.72);
+              if (Math.random() < blockProb) {
+                willBeBlocked = true;
+                blockerId = frontalDef.id;
+              }
+            }
+
+            const willScore = !willBeBlocked && Math.random() < distSuccessProb;
+            this._startSpecialDunk(
+              player,
+              'enterrada_tabela_uma_mao',
+              willScore ? 'ENTERRADA NO GARRAFÃO!' : '',
+              { willScore, willBeBlocked, blockerId }
+            );
+          } else {
+            // Fora dos 3 pontos entre 0.8s e 1.8s -> Arremesso de 3 com timing perfeito (chance bem maior!)
+            this._startJumpShot(player, true);
+          }
         } else {
-          // Fora da janela de 0.8s..1.8s -> converte em arremesso
-          this._startJumpShot(player);
+          // Fora da janela de 0.8s..1.8s -> converte em arremesso normal
+          this._startJumpShot(player, false);
           this._notifyBanner(ht < 0.80 ? 'TIMING CEDO — ARREMESSO!' : 'PASSOU DO PONTO — ARREMESSO!', 'info');
         }
         return;
@@ -2297,13 +2375,11 @@ export class NbuMatchEngine {
           // E + D fora do garrafao: Pump Fake real (sem saltar + marcador pula + 2s sem toco + passo lateral!)
           this._startPumpFake(player);
           return;
-        } else if (this._isInsideOpponentKey(player)) {
-          // Dentro do garrafao sem E: inicia carga do botao D (toque = arremesso; 1.5s..2.5s = enterrada!)
+        } else {
+          // Sem E: inicia contagem de carga do botao D em toda a quadra!
+          // (Na regiao de 2 pts: 0.8s..1.8s = enterrada; nos 3 pts: 0.8s..1.8s = chance maior de 3 pts; toque rapido = arremesso!)
           this.dunkCharge.active = true;
           this.dunkCharge.holdTime = 0;
-        } else {
-          this._startJumpShot(player);
-          return;
         }
       } else {
         this._startBlock(player);
@@ -2757,7 +2833,9 @@ export class NbuMatchEngine {
             this.ball.shotBehindBoard
               ? 'ARREMESSO IMPOSSÍVEL POR TRÁS DA TABELA!!'
               : this.ball.shotPoints === 3
-              ? 'BOLA DE 3!'
+              ? this.ball.shotPerfect
+                ? 'TIMING PERFEITO!! BOLA DE 3!'
+                : 'BOLA DE 3!'
               : 'CESTA!'
           );
           return;
@@ -2848,7 +2926,7 @@ export class NbuMatchEngine {
           this.half = 2;
           this.clockSeconds = this.halfDurationSeconds;
           this.ncaa.fouls = { home: 0, away: 0 };
-          this._resetPossession('away', '2º TEMPO NCAA! BOLA EM JOGO');
+          this._resetPossession('away', '2º TEMPO! BOLA EM JOGO');
         } else if (this.demoMode) {
           this.half = 1;
           this.clockSeconds = this.halfDurationSeconds;
@@ -2880,7 +2958,7 @@ export class NbuMatchEngine {
               this.ncaa.backcourtTimer += dt;
               if (this.ncaa.backcourtTimer >= 10.0) {
                 const opp = carrier.team === 'home' ? 'away' : 'home';
-                this._startInbound(opp, 'sideline', 'VIOLAÇÃO DE 10 SEGUNDOS (NCAA)!', carrier.pos.x, carrier.pos.z);
+                this._startInbound(opp, 'sideline', 'VIOLAÇÃO DE 10 SEGUNDOS!', carrier.pos.x, carrier.pos.z);
                 return;
               }
             }
@@ -3012,22 +3090,53 @@ export class NbuMatchEngine {
           p.pos.lerpVectors(p.actionMeta.startPos, p.actionMeta.endPos, moveT);
           if (!p.actionMeta.scored && p.animProgress >= scoreAt) {
             p.actionMeta.scored = true;
-            // Solta a bola fisicamente dentro do aro descendo pela rede com forca!
-            this.ball.state = 'swish';
             this.ball.carrierId = null;
             this.ball.shotTargetX = p.actionMeta.hoopX;
             this.ball.swishTimer = 0;
-            this.ball.pos.set(p.actionMeta.hoopX, COURT_BOUNDS.rimY - 0.04, 0);
-            this.ball.vel.set(0, -4.4, 0);
-            this.freeBallMesh.position.copy(this.ball.pos);
-            this.freeBallMesh.visible = true;
-            const dunkMsg = p.animId === 'enterrada_jordan' ? 'AIR JORDAN!!' : 'CRAVADA ESPETACULAR!';
-            this._scoreBasket(p.team, 2, dunkMsg, true, p.actionMeta.extraDelayMs || 0);
+
+            if (p.actionMeta.willBeBlocked) {
+              // Marcador frontal deu TOCO na tentativa de enterrada!
+              const blocker = this._getPlayer(p.actionMeta.blockerId);
+              this.ball.state = 'loose';
+              this.ball.pos.set(p.actionMeta.hoopX - Math.sign(p.actionMeta.hoopX) * 0.45, COURT_BOUNDS.rimY - 0.15, 0);
+              this.ball.vel.set(-Math.sign(p.actionMeta.hoopX) * 4.2, 2.8, (Math.random() - 0.5) * 4.2);
+              this.freeBallMesh.position.copy(this.ball.pos);
+              this.freeBallMesh.visible = true;
+              if (blocker && this.matchStats[blocker.team]) this.matchStats[blocker.team].blocks += 1;
+              this._playSfx(this.sfxBlock);
+              this._notifyBanner('TOCO NA ENTERRADA!!', 'dunk');
+              if (blocker) {
+                blocker.actionType = 'celebrate';
+                blocker.animId = 'comemoracao_toco';
+                blocker.animProgress = 0;
+                blocker.actionLock = 0.9;
+              }
+            } else if (p.actionMeta.willScore === false) {
+              // Soltou longe demais do garrafao -> perdeu altura no salto e a bola BATEU NO ARO!
+              this.ball.state = 'loose';
+              this.ball.pos.set(p.actionMeta.hoopX - Math.sign(p.actionMeta.hoopX) * 0.22, COURT_BOUNDS.rimY - 0.08, 0);
+              this.ball.vel.set(-Math.sign(p.actionMeta.hoopX) * 3.1, 3.3, (Math.random() - 0.5) * 3.0);
+              this.freeBallMesh.position.copy(this.ball.pos);
+              this.freeBallMesh.visible = true;
+              this._playSfx(this.sfxHoop);
+              this._notifyBanner('BATEU NO ARO! REBOTE!', 'info');
+            } else {
+              // Solta a bola fisicamente dentro do aro descendo pela rede com forca!
+              this.ball.state = 'swish';
+              this.ball.pos.set(p.actionMeta.hoopX, COURT_BOUNDS.rimY - 0.04, 0);
+              this.ball.vel.set(0, -4.4, 0);
+              this.freeBallMesh.position.copy(this.ball.pos);
+              this.freeBallMesh.visible = true;
+              const dunkMsg = p.animId === 'enterrada_jordan' ? 'AIR JORDAN!!' : 'CRAVADA ESPETACULAR!';
+              this._scoreBasket(p.team, 2, dunkMsg, true, p.actionMeta.extraDelayMs || 0);
+            }
           }
         } else if (p.actionType === 'crossover' && p.actionMeta) {
-          // Suaviza o deslocamento no drible por debaixo da perna
+          // Suaviza o deslocamento no drible por debaixo da perna e nas esquivas laterais (evita deslocamento exagerado!)
           if (p.actionMeta.moveKind === 'stepback_leg') {
             p.vel.multiplyScalar(0.90);
+          } else if (p.actionMeta.moveKind === 'dodge_up' || p.actionMeta.moveKind === 'dodge_down') {
+            p.vel.multiplyScalar(0.93);
           }
           // Som do quique no meio do drible
           if (!p.actionMeta.bounced && p.animProgress >= 0.46) {
@@ -3230,6 +3339,10 @@ export class NbuMatchEngine {
 
       const moveSpeed = THREE.MathUtils.clamp(p.vel.length() / 2.2, 0, 1.35);
       applyAnimationPose(p.model.rig, p.animId, p.animProgress, { autoExpression: true, moveSpeed });
+      // Se tentou enterrar longe demais do garrafao, perde altura no salto antes de alcancar o aro!
+      if (p.actionType === 'dunk' && p.actionMeta && p.actionMeta.willScore === false && !p.actionMeta.willBeBlocked) {
+        p.model.rig.root.position.y *= 0.72;
+      }
       // Inclinacao dinamica de curva (banking) e rebaixamento do centro de gravidade ao mudar de direcao!
       if (p.actionLock <= 0 && Math.abs(p.bankLean) > 0.005) {
         p.model.rig.hips.position.y -= Math.abs(p.bankLean) * 0.15;
@@ -3250,6 +3363,17 @@ export class NbuMatchEngine {
         p.actionType === 'pumpfake' ||
         p.actionType === 'crossover';
       p.model.rig.ball.visible = showRigBall;
+      // Atualiza animacao embutida caso o jogador esteja usando um modelo .glb personalizado do Estudio!
+      if (p.customGlb) {
+        if (p.customGlb.mixer) {
+          const spdScale = Math.max(0.45, Math.min(2.0, p.vel.length() / 3.8 + 0.5));
+          p.customGlb.mixer.update(dt * spdScale);
+        } else {
+          // Pequeno balanco organico de corrida para modelos .glb estaticos
+          const spd = p.vel.length();
+          p.customGlb.group.position.y = spd > 0.35 ? Math.abs(Math.sin(this.elapsedTime * 11)) * 0.08 : 0;
+        }
+      }
     }
 
     this._updateBallPhysics(dt);
@@ -3321,6 +3445,7 @@ export class NbuMatchEngine {
         tipOffAction: this.tipOff.homeAction,
         dunkChargeActive: this.dunkCharge.active,
         dunkChargeTime: this.dunkCharge.holdTime,
+        dunkChargeIs3Pt: Boolean(human && !this._isInTwoPointRegion(human)),
         isSuperSprint: this.sprintTap.burstTimer > 0 && Boolean(human && human.stamina > 2),
       });
     }

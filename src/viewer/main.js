@@ -4,6 +4,14 @@ import { CLUB_PALETTES, SKIN_TONES } from '../textures/playerTextures.js';
 import { createNbuOfficialPlayer } from '../models/playerNbuModel.js';
 import { HAIR_STYLES, HAIR_COLORS } from '../models/playerHairStyles.js';
 import { ANIMATION_CATALOG, applyAnimationPose } from '../animations/playerAnimations.js';
+import {
+  saveCustomGlb,
+  loadCustomGlbRecord,
+  setCustomGlbUseInMatch,
+  clearCustomGlb,
+  parseCustomGlb,
+  instantiateCustomGlb,
+} from '../models/customGlbStore.js';
 
 const container = document.getElementById('canvas-container');
 const animListEl = document.getElementById('anim-list');
@@ -22,6 +30,11 @@ const btnWireframe = document.getElementById('btn-wireframe');
 const btnTurntable = document.getElementById('btn-turntable');
 const btnBg = document.getElementById('btn-bg');
 const btnStudioMusic = document.getElementById('btn-studio-music');
+const btnImportGlb = document.getElementById('btn-import-glb');
+const btnGlbUseMatch = document.getElementById('btn-glb-use-match');
+const btnGlbReset = document.getElementById('btn-glb-reset');
+const glbFileInput = document.getElementById('glb-file-input');
+const glbStatusEl = document.getElementById('glb-status');
 
 // Musica tema dos menus tocando tambem no Estudio 3D (src/sounds/musics/menu.mp3)
 const studioMusic = new Audio('./src/sounds/musics/menu.mp3');
@@ -95,12 +108,43 @@ const state = {
 };
 clubSelect.value = state.clubKey;
 
-// Renderizar lista dos 20 movimentos oficiais
+// Mapeamento dos comandos de jogo para cada movimento do catalogo (quando aplicavel)
+const ANIM_COMMANDS = {
+  andando: 'Setas (sem bola)',
+  correndo: 'W + Setas (ou toques em W p/ Sprint)',
+  andando_bola: 'Setas (com bola) • E protege',
+  correndo_bola: 'W + Setas (ou toques em W p/ Sprint)',
+  drible_giro: 'Q + Seta → (com bola)',
+  drible_stepback_perna: 'Q + Seta ← (com bola)',
+  drible_esquiva_esq: 'Q + Seta ↑ (com bola)',
+  drible_esquiva_dir: 'Q + Seta ↓ (com bola)',
+  marcando_defesa: 'Segurar Q (sem bola)',
+  toco_defesa: 'D (sem bola) / D no Tip-Off',
+  roubo_bola: 'A (sem bola)',
+  preparando_passe: 'Segurar S + Setas (com bola)',
+  passe_curto_duas_maos: 'Soltar S (com bola)',
+  lancamento_longo_uma_mao: 'A (ou E + A p/ Ponte Aérea)',
+  arremesso: 'Toque curto D (ou E + D fora p/ Pump Fake)',
+  enterrada_duas_maos: 'E + D + ↑ (no garrafão)',
+  enterrada_tabela_uma_mao: 'Segurar D 0,8s–1,8s (no garrafão)',
+  enterrada_jordan: 'E + D + → (no garrafão)',
+  enterrada_debaixo_perna: 'E + D + ↓ (no garrafão)',
+  enterrada_costas_180: 'E + D + ← (no garrafão)',
+};
+
+// Renderizar lista de movimentos do catalogo com seus respectivos comandos
 const animButtons = new Map();
 for (const anim of ANIMATION_CATALOG) {
   const btn = document.createElement('button');
   btn.className = 'anim-btn' + (anim.id === state.animId ? ' active' : '');
-  btn.innerHTML = `<span>${anim.name}</span><span class="anim-cat">${anim.category}</span>`;
+  const cmd = ANIM_COMMANDS[anim.id];
+  btn.innerHTML = `
+    <span class="anim-info">
+      <span>${anim.name}</span>
+      ${cmd ? `<span class="anim-cmd">⌨ ${cmd}</span>` : ''}
+    </span>
+    <span class="anim-cat">${anim.category}</span>
+  `;
   btn.addEventListener('click', () => {
     state.animId = anim.id;
     state.progress = 0;
@@ -194,6 +238,15 @@ const stageGroup = new THREE.Group();
 scene.add(stageGroup);
 
 let playerModel = null;
+let customGlbState = {
+  active: false,
+  name: '',
+  triangles: 0,
+  useInMatch: true,
+  group: null,
+  mixer: null,
+  clipsCount: 0,
+};
 let wireOverlays = [];
 
 function disposeObject(obj) {
@@ -259,7 +312,33 @@ function applyCameraPreset(mode) {
   controls.update();
 }
 
+function updateGlbControlsUI() {
+  if (!glbStatusEl) return;
+  if (customGlbState.active) {
+    glbStatusEl.textContent = `GLB ativo: ${customGlbState.name} (${customGlbState.triangles.toLocaleString('pt-BR')} tris${customGlbState.clipsCount > 0 ? ` • ${customGlbState.clipsCount} anim.` : ''})`;
+    glbStatusEl.style.color = '#86efac';
+    if (btnGlbUseMatch) {
+      btnGlbUseMatch.style.display = 'inline-block';
+      btnGlbUseMatch.textContent = `Na Partida: ${customGlbState.useInMatch ? 'ON' : 'OFF'}`;
+      btnGlbUseMatch.classList.toggle('active', customGlbState.useInMatch);
+    }
+    if (btnGlbReset) btnGlbReset.style.display = 'inline-block';
+  } else {
+    glbStatusEl.textContent = 'Usando modelo oficial NBU';
+    glbStatusEl.style.color = 'var(--muted)';
+    if (btnGlbUseMatch) btnGlbUseMatch.style.display = 'none';
+    if (btnGlbReset) btnGlbReset.style.display = 'none';
+  }
+}
+
 function updatePill() {
+  if (customGlbState.active) {
+    labelsOverlay.innerHTML = `
+      <div class="model-pill">GLB Personalizado: ${customGlbState.name} • ${customGlbState.triangles.toLocaleString('pt-BR')} tris</div>
+    `;
+    animExprTagEl.textContent = customGlbState.clipsCount > 0 ? 'Animação embutida (.glb)' : 'Modelo estático (.glb)';
+    return;
+  }
   const meta = ANIMATION_CATALOG.find((a) => a.id === state.animId) || ANIMATION_CATALOG[0];
   const tris = playerModel ? playerModel.stats.triangles.toLocaleString('pt-BR') : '—';
   labelsOverlay.innerHTML = `
@@ -269,7 +348,16 @@ function updatePill() {
 }
 
 function rebuildModel() {
-  if (playerModel) disposeObject(playerModel.group);
+  if (playerModel) {
+    disposeObject(playerModel.group);
+    playerModel = null;
+  }
+  if (customGlbState.group) {
+    disposeObject(customGlbState.group);
+    customGlbState.group = null;
+    customGlbState.mixer = null;
+  }
+  customGlbState.active = false;
   stageGroup.clear();
   wireOverlays = [];
 
@@ -284,7 +372,77 @@ function rebuildModel() {
   attachWireOverlay(playerModel.group);
   stageGroup.add(playerModel.group);
   applyWireframeState();
+  updateGlbControlsUI();
   updatePill();
+}
+
+async function mountCustomGlb(name, arrayBuffer, useInMatch = true) {
+  try {
+    if (glbStatusEl) {
+      glbStatusEl.textContent = `Carregando ${name}...`;
+      glbStatusEl.style.color = '#fde047';
+    }
+    const parsed = await parseCustomGlb(arrayBuffer);
+    const inst = instantiateCustomGlb(parsed);
+
+    if (playerModel) {
+      disposeObject(playerModel.group);
+      playerModel = null;
+    }
+    if (customGlbState.group) {
+      disposeObject(customGlbState.group);
+    }
+    stageGroup.clear();
+    wireOverlays = [];
+
+    customGlbState = {
+      active: true,
+      name,
+      triangles: parsed.triangles,
+      useInMatch: Boolean(useInMatch),
+      group: inst.group,
+      mixer: inst.mixer,
+      clipsCount: parsed.animations.length,
+    };
+
+    attachWireOverlay(inst.group);
+    stageGroup.add(inst.group);
+    applyWireframeState();
+    updateGlbControlsUI();
+    updatePill();
+  } catch (err) {
+    if (glbStatusEl) {
+      glbStatusEl.textContent = `Erro ao importar .glb: ${err.message || err}`;
+      glbStatusEl.style.color = '#fca5a5';
+    }
+  }
+}
+
+if (btnImportGlb && glbFileInput) {
+  btnImportGlb.addEventListener('click', () => glbFileInput.click());
+  glbFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const buffer = await file.arrayBuffer();
+    await saveCustomGlb({ name: file.name, buffer, useInMatch: true });
+    await mountCustomGlb(file.name, buffer, true);
+    glbFileInput.value = '';
+  });
+}
+
+if (btnGlbUseMatch) {
+  btnGlbUseMatch.addEventListener('click', async () => {
+    customGlbState.useInMatch = !customGlbState.useInMatch;
+    await setCustomGlbUseInMatch(customGlbState.useInMatch);
+    updateGlbControlsUI();
+  });
+}
+
+if (btnGlbReset) {
+  btnGlbReset.addEventListener('click', async () => {
+    await clearCustomGlb();
+    rebuildModel();
+  });
 }
 
 camButtons.forEach((btn) => {
@@ -366,12 +524,38 @@ window.addEventListener('resize', () => {
 rebuildModel();
 applyCameraPreset('ref');
 
+// Mantem nosso modelo oficial NBU visivel no Estudio ate que o usuario importe um .glb!
+// Se ja houver um .glb salvo para partidas, apenas atualiza o status e os controles.
+loadCustomGlbRecord().then((rec) => {
+  if (rec && rec.buffer && glbStatusEl) {
+    customGlbState.name = rec.name;
+    customGlbState.useInMatch = rec.useInMatch !== false;
+    glbStatusEl.textContent = `GLB salvo p/ partida: ${rec.name}`;
+    glbStatusEl.style.color = '#93c5fd';
+    if (btnGlbUseMatch) {
+      btnGlbUseMatch.style.display = 'inline-block';
+      btnGlbUseMatch.textContent = `Na Partida: ${customGlbState.useInMatch ? 'ON' : 'OFF'}`;
+      btnGlbUseMatch.classList.toggle('active', customGlbState.useInMatch);
+    }
+    if (btnGlbReset) btnGlbReset.style.display = 'inline-block';
+  }
+});
+
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  if (playerModel) {
+  if (customGlbState.active && customGlbState.group) {
+    if (customGlbState.mixer && state.playing) {
+      customGlbState.mixer.update(dt * state.speed);
+    }
+    if (state.turntable) {
+      stageGroup.rotation.y += dt * 0.55;
+    } else {
+      stageGroup.rotation.y = 0;
+    }
+  } else if (playerModel) {
     const meta = ANIMATION_CATALOG.find((a) => a.id === state.animId) || ANIMATION_CATALOG[0];
     if (state.playing) {
       state.progress = (state.progress + (dt * state.speed) / meta.duration) % 1;

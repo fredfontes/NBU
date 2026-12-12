@@ -1,10 +1,11 @@
-const CACHE_NAME = 'nbu-pwa-v1';
+const CACHE_NAME = 'nbu-pwa-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
   './studio.html',
   './manifest.webmanifest',
   './assets/nbu-logo.svg',
+  './assets/nbu-logo.png',
   './src/game/app.js',
   './src/game/storage.js',
   './src/game/tournament.js',
@@ -13,6 +14,7 @@ const CORE_ASSETS = [
   './src/data/clubs.js',
   './src/models/playerNbuModel.js',
   './src/models/playerHairStyles.js',
+  './src/models/customGlbStore.js',
   './src/textures/playerTextures.js',
   './src/animations/playerAnimations.js',
 ];
