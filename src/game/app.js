@@ -477,28 +477,13 @@ document.getElementById('btn-menu-tourney').addEventListener('click', () => {
   }
 });
 document.getElementById('btn-menu-options').addEventListener('click', () => showScreen('options'));
-document.getElementById('btn-menu-exit').addEventListener('click', () => {
-  persistSave(save);
-  const confirmed = window.confirm('Deseja sair do NBU? Todo o seu progresso foi salvo automaticamente.');
-  if (!confirmed) return;
-
-  // Tenta fechar o PWA instalado ou a aba do navegador diretamente dentro do gesto do usuario
-  try {
-    window.open('', '_self', '');
-    window.close();
-  } catch {
-    // ignore
-  }
-  try {
-    window.top.close();
-  } catch {
-    // ignore
-  }
-  // Caso o navegador bloqueie o fechamento automatico em abas abertas manualmente, exibe a tela de despedida
-  setTimeout(() => {
-    if (!window.closed) showScreen('exit');
-  }, 180);
-});
+const btnMenuExit = document.getElementById('btn-menu-exit');
+if (btnMenuExit) {
+  btnMenuExit.addEventListener('click', () => {
+    persistSave(save);
+    showScreen('exit');
+  });
+}
 
 // ============================================================
 // 6. PARTIDA RÁPIDA (VERSUS)

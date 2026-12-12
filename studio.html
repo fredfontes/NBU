@@ -26,7 +26,7 @@
       height: 100%;
       overflow: hidden;
       font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: #ffffff;
+      background: #0e131f;
       color: var(--text);
     }
     #canvas-container { position: fixed; inset: 0; }
@@ -34,9 +34,10 @@
       position: fixed;
       top: 14px;
       left: 14px;
-      width: 286px;
+      width: 322px;
       max-height: calc(100vh - 28px);
       overflow-y: auto;
+      overflow-x: hidden;
       background: var(--bg-panel);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border);
@@ -47,6 +48,8 @@
       gap: 11px;
       z-index: 10;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(96, 165, 250, 0.45) rgba(15, 23, 42, 0.35);
     }
     .brand {
       display: flex;
@@ -106,9 +109,10 @@
       position: fixed;
       top: 14px;
       right: 14px;
-      width: 300px;
+      width: 306px;
       max-height: calc(100vh - 28px);
       overflow-y: auto;
+      overflow-x: hidden;
       background: var(--bg-panel);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border);
@@ -119,6 +123,33 @@
       gap: 10px;
       z-index: 10;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(96, 165, 250, 0.45) rgba(15, 23, 42, 0.35);
+    }
+    .hud-left::-webkit-scrollbar,
+    .hud-right::-webkit-scrollbar,
+    .custom-pack-panel::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .hud-left::-webkit-scrollbar-track,
+    .hud-right::-webkit-scrollbar-track,
+    .custom-pack-panel::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.35);
+      border-radius: 999px;
+      margin: 6px 0;
+    }
+    .hud-left::-webkit-scrollbar-thumb,
+    .hud-right::-webkit-scrollbar-thumb,
+    .custom-pack-panel::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(96, 165, 250, 0.55), rgba(59, 130, 246, 0.38));
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.5);
+    }
+    .hud-left::-webkit-scrollbar-thumb:hover,
+    .hud-right::-webkit-scrollbar-thumb:hover,
+    .custom-pack-panel::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, rgba(249, 115, 22, 0.85), rgba(234, 88, 12, 0.7));
     }
     .anim-list {
       display: flex;
@@ -188,6 +219,198 @@
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
+    /* SWITCHES & PACK DE MODELOS PERSONALIZADOS (.GLB + SPRITES) */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch-toggle {
+      position: relative;
+      width: 34px;
+      height: 18px;
+      border-radius: 999px;
+      background: #334155;
+      transition: background 0.18s ease;
+      flex-shrink: 0;
+    }
+    .switch-toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.18s ease;
+    }
+    .switch-row input { display: none; }
+    .switch-row input:checked + .switch-toggle { background: #f97316; }
+    .switch-row input:checked + .switch-toggle::after { transform: translateX(16px); }
+    .custom-pack-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px;
+      background: rgba(8, 13, 24, 0.72);
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      border-radius: 10px;
+    }
+    .custom-pack-panel.hidden { display: none; }
+    .glb-model-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .glb-model-card.active {
+      border-color: #f97316;
+      background: rgba(249, 115, 22, 0.12);
+    }
+    .glb-model-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .glb-model-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      flex: 1;
+    }
+    .glb-mini-btn {
+      padding: 3px 6px !important;
+      font-size: 10px !important;
+      border-radius: 6px !important;
+    }
+    .glb-maps-sub {
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      padding-top: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .glb-maps-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: #93c5fd;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .glb-map-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .glb-map-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      font-size: 10px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .glb-map-chip.active {
+      background: #2563eb;
+      border-color: #93c5fd;
+      color: #ffffff;
+    }
+    .glb-map-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .glb-chip-del {
+      color: #fca5a5;
+      font-weight: 900;
+      margin-left: 2px;
+      cursor: pointer;
+    }
+    .inspect-switches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .inspect-switches .switch-row {
+      padding: 5px 7px;
+      font-size: 10.5px;
+    }
+    .auto-uniform-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      border-radius: 8px;
+    }
+    .auto-uniform-box.hidden,
+    .auto-uniform-controls.hidden { display: none; }
+    .auto-uniform-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sprite-preview-canvas {
+      width: 100%;
+      height: 112px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #020617;
+      object-fit: contain;
+      cursor: crosshair;
+    }
+    .color-pick-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .color-pick-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 3px 5px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .color-pick-item input[type="color"] {
+      width: 22px;
+      height: 18px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -246,22 +469,118 @@
 
     <div class="control-group">
       <div class="control-label">Modelo Personalizado (.GLB)</div>
-      <div class="btn-row">
-        <button id="btn-import-glb" style="background:rgba(249,115,22,0.22); border-color:rgba(249,115,22,0.55); color:#fed7aa;">Importar .GLB</button>
-        <button id="btn-glb-use-match" class="active" style="display:none;">Na Partida: ON</button>
-        <button id="btn-glb-reset" style="display:none;">Padrão</button>
+      <label class="switch-row" title="Ativa o uso de modelos .GLB personalizados nos times">
+        <span>Usar Modelo Personalizado</span>
+        <input type="checkbox" id="switch-custom-enabled" />
+        <span class="switch-toggle"></span>
+      </label>
+
+      <div id="custom-pack-panel" class="custom-pack-panel hidden">
+        <label class="switch-row" title="ON: sobe vários .GLB (cada um com seus próprios mapas) | OFF: 1 único .GLB base + vários mapas de textura">
+          <span>Variedade com Modelos</span>
+          <input type="checkbox" id="switch-variety-models" />
+          <span class="switch-toggle"></span>
+        </label>
+
+        <div class="btn-row">
+          <button id="btn-import-glb" style="background:rgba(249,115,22,0.22); border-color:rgba(249,115,22,0.55); color:#fed7aa;">+ Adicionar .GLB</button>
+          <button id="btn-export-blender-py" style="background:rgba(59,130,246,0.22); border-color:rgba(96,165,250,0.55); color:#bfdbfe;" title="Baixa script Python nativo para o Blender criar o rig T-Pose (se precisar) e gerar todas as animações automaticamente!">Script Blender (.py)</button>
+        </div>
+
+        <div id="glb-models-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+
+        <div id="auto-uniform-box" class="auto-uniform-box hidden">
+          <div id="glb-sprite-meta" style="font-size:10px; color:#93c5fd; font-weight:700; word-break:break-all;">Sprite: —</div>
+          <label class="switch-row" title="Gera automaticamente os uniformes de todos os clubes da NBU a partir do sprite deste .GLB">
+            <span>Uniformes Automáticos (Clubes)</span>
+            <input type="checkbox" id="switch-auto-uniform" />
+            <span class="switch-toggle"></span>
+          </label>
+          <div id="auto-uniform-controls" class="auto-uniform-controls hidden">
+            <canvas id="glb-sprite-canvas" class="sprite-preview-canvas" width="220" height="112" title="Clique na textura para pegar a cor com o conta-gotas"></canvas>
+            <div class="color-pick-grid">
+              <div class="color-pick-item">
+                <span>Camisa</span>
+                <input type="color" id="auto-base-color" value="#ececec" />
+                <button id="btn-pick-base" class="glb-mini-btn" title="Conta-gotas: clique na camisa na imagem acima">💧</button>
+              </div>
+              <div class="color-pick-item">
+                <span>Detalhe</span>
+                <input type="color" id="auto-detail-color" value="#b91c1c" />
+                <button id="btn-pick-detail" class="glb-mini-btn" title="Conta-gotas: clique na gola/detalhe na imagem acima">💧</button>
+              </div>
+              <div class="color-pick-item">
+                <span>Pele</span>
+                <input type="color" id="auto-skin-color" value="#c99874" />
+                <button id="btn-pick-skin" class="glb-mini-btn" title="Conta-gotas: clique na pele na imagem acima">💧</button>
+              </div>
+              <div class="color-pick-item">
+                <span>Cabelo</span>
+                <input type="color" id="auto-hair-color" value="#1f1b18" />
+                <button id="btn-pick-hair" class="glb-mini-btn" title="Conta-gotas: clique no cabelo na imagem acima">💧</button>
+              </div>
+            </div>
+            <div class="inspect-switches">
+              <label class="switch-row" title="Troca o tom de pele do .GLB automaticamente conforme cada atleta">
+                <span>Pele Auto</span>
+                <input type="checkbox" id="switch-auto-skin" checked />
+                <span class="switch-toggle"></span>
+              </label>
+              <label class="switch-row" title="Troca a cor do cabelo do .GLB automaticamente conforme cada atleta">
+                <span>Cabelo Auto</span>
+                <input type="checkbox" id="switch-auto-hair" checked />
+                <span class="switch-toggle"></span>
+              </label>
+            </div>
+            <div class="btn-row">
+              <button id="btn-auto-detect" class="glb-mini-btn">Auto-Detectar</button>
+              <button id="btn-kit-toggle" class="glb-mini-btn">Kit: Titular</button>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; font-size:10px; color:var(--muted);">
+              <span>Tolerância de cor</span>
+              <span id="auto-tol-val">36</span>
+            </div>
+            <input id="auto-uniform-tol" type="range" min="14" max="60" value="36" />
+            <div style="font-size:9.5px; color:#cbd5e1; line-height:1.25;">
+              Troque <b>Clube / Uniforme</b> acima para testar todos os times. Na partida, Casa e Visitante usam suas cores automaticamente!
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="justify-content:space-between;">
+          <button id="btn-preview-default" class="glb-mini-btn">Ver Padrão NBU</button>
+          <button id="btn-glb-clear-all" class="glb-mini-btn" style="color:#fca5a5; border-color:rgba(248,113,113,0.4);">Limpar Tudo</button>
+        </div>
       </div>
+
       <input id="glb-file-input" type="file" accept=".glb,.gltf" style="display:none;" />
+      <input id="glb-map-input" type="file" accept="image/png,image/jpeg,image/webp" multiple style="display:none;" />
       <div id="glb-status" style="font-size:10px; color:var(--muted); line-height:1.3;">Usando modelo oficial NBU</div>
     </div>
 
     <div class="control-group">
       <div class="control-label">Inspeção</div>
-      <div class="btn-row">
-        <button id="btn-wireframe">Wireframe: OFF</button>
-        <button id="btn-turntable">Girar: OFF</button>
-        <button id="btn-bg">Fundo: Claro</button>
-        <button id="btn-studio-music" class="active">Música: ON</button>
+      <div class="inspect-switches">
+        <label class="switch-row">
+          <span>Wireframe</span>
+          <input type="checkbox" id="switch-wireframe" />
+          <span class="switch-toggle"></span>
+        </label>
+        <label class="switch-row">
+          <span>Girar</span>
+          <input type="checkbox" id="switch-turntable" />
+          <span class="switch-toggle"></span>
+        </label>
+        <label class="switch-row">
+          <span>Fundo Escuro</span>
+          <input type="checkbox" id="switch-dark-bg" checked />
+          <span class="switch-toggle"></span>
+        </label>
+        <label class="switch-row">
+          <span>Música</span>
+          <input type="checkbox" id="switch-studio-music" checked />
+          <span class="switch-toggle"></span>
+        </label>
       </div>
       <a href="./index.html" style="display:block; text-align:center; text-decoration:none; background:rgba(59,130,246,0.22); color:#93c5fd; border:1px solid rgba(59,130,246,0.45); border-radius:8px; padding:6px 9px; font-size:11px; font-weight:700; margin-top:4px;">← Voltar para a Partida</a>
     </div>

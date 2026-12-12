@@ -6,10 +6,18 @@ import {
   captureRigPose,
   blendRigFromSnapshot,
 } from '../animations/playerAnimations.js';
-import { createBasketballTexture } from '../textures/playerTextures.js';
+import { createBasketballTexture, SKIN_TONES } from '../textures/playerTextures.js';
+import { HAIR_COLORS } from '../models/playerHairStyles.js';
 import { resolveMatchKits } from '../data/clubs.js';
 import { COURT_BOUNDS, buildCourtEnvironment } from './courts.js';
-import { loadCustomGlbRecord, parseCustomGlb, instantiateCustomGlb } from '../models/customGlbStore.js';
+import {
+  loadCustomPack,
+  parseCustomGlb,
+  instantiateCustomGlb,
+  loadGlbSpriteTexture,
+  createClubRecoloredTexture,
+  resolveClubKitColors,
+} from '../models/customGlbStore.js';
 
 function animDuration(id) {
   const m = ANIMATION_CATALOG.find((a) => a.id === id);
@@ -54,6 +62,7 @@ export class NbuMatchEngine {
     this.demoMode = demoMode;
     this.callbacks = callbacks;
     this.cameraTarget = new THREE.Vector3(0, 1.35, 0);
+    this._tmpBallWorld = new THREE.Vector3();
 
     this.disposed = false;
     this.paused = false;
@@ -190,6 +199,9 @@ export class NbuMatchEngine {
     this.sfxBuzzer = new Audio('./src/sounds/effects/buzzer_end.wav');
     this.sfxBuzzer.preload = 'auto';
     this.sfxBuzzer.volume = 0.85;
+    this.sfxEndgame = new Audio('./src/sounds/effects/endgame.mp3');
+    this.sfxEndgame.preload = 'auto';
+    this.sfxEndgame.volume = 0.90;
     this.sneakerRunCooldown = 0;
     this.sneakerReceptionCooldown = 0;
 
@@ -693,6 +705,8 @@ export class NbuMatchEngine {
       ring,
       nameTag,
       num: profile.num,
+      skinKey: profile.skin || 'moreno',
+      hairColorKey: profile.hairColor || 'preto',
       pos: startPos.clone(),
       vel: new THREE.Vector3(),
       targetVel: new THREE.Vector3(),
@@ -822,19 +836,92 @@ export class NbuMatchEngine {
   }
 
   _applyCustomGlbIfEnabled() {
-    loadCustomGlbRecord()
-      .then(async (rec) => {
-        if (this.disposed || !rec || !rec.buffer || rec.useInMatch === false) return;
-        const parsed = await parseCustomGlb(rec.buffer);
-        if (this.disposed) return;
-        for (const p of this.players) {
+    loadCustomPack()
+      .then(async (pack) => {
+        if (this.disposed || !pack || !pack.enabled || !Array.isArray(pack.models) || pack.models.length === 0) {
+          return;
+        }
+        const activeEntries = pack.varietyModels ? pack.models : [pack.models[0]];
+        const parsedEntries = [];
+        for (const entry of activeEntries) {
+          if (!entry || !entry.buffer) continue;
+          try {
+            const parsed = await parseCustomGlb(entry.buffer);
+            const textures = [];
+            if (Array.isArray(entry.maps) && entry.maps.length > 0) {
+              const loaded = await Promise.all(
+                entry.maps.map((mp) => loadGlbSpriteTexture(mp.dataUrl).catch(() => null))
+              );
+              for (const t of loaded) {
+                if (t) textures.push(t);
+              }
+            }
+            parsedEntries.push({
+              parsed,
+              textures,
+              texCursor: 0,
+              autoUniform:
+                entry.autoUniform &&
+                entry.autoUniform.enabled &&
+                parsed.baseTextureInfo &&
+                parsed.baseTextureInfo.image
+                  ? entry.autoUniform
+                  : null,
+              autoTexCache: new Map(),
+            });
+          } catch {
+            // Ignora arquivo corrompido e segue com os demais
+          }
+        }
+        if (this.disposed || parsedEntries.length === 0) return;
+
+        const homeColors = resolveClubKitColors(this.homeClub, this.kits.homeKit);
+        const awayColors = resolveClubKitColors(this.awayClub, this.kits.awayKit);
+
+        this.players.forEach((p, idx) => {
           const teamCol = p.team === 'home' ? this.homeClub.primary : this.awayClub.primary;
-          const inst = instantiateCustomGlb(parsed, teamCol);
+          const mEntry = parsedEntries[idx % parsedEntries.length];
+          let overrideTexture = null;
+          if (mEntry.autoUniform && mEntry.parsed.baseTextureInfo && mEntry.parsed.baseTextureInfo.image) {
+            const cfg = mEntry.autoUniform;
+            const doSkin = cfg.recolorSkin !== false;
+            const doHair = cfg.recolorHair !== false;
+            const skinKey = doSkin ? p.skinKey || 'moreno' : 'orig';
+            const hairKey = doHair ? p.hairColorKey || 'preto' : 'orig';
+            const cacheKey = `${p.team}_${skinKey}_${hairKey}`;
+            if (mEntry.autoTexCache.has(cacheKey)) {
+              overrideTexture = mEntry.autoTexCache.get(cacheKey);
+            } else {
+              const kitCols = p.team === 'home' ? homeColors : awayColors;
+              const targetSkinHex = doSkin && SKIN_TONES[skinKey] ? SKIN_TONES[skinKey].hex : null;
+              const targetHairHex = doHair && HAIR_COLORS[hairKey] ? HAIR_COLORS[hairKey].hex : null;
+              overrideTexture = createClubRecoloredTexture(mEntry.parsed.baseTextureInfo.image, {
+                targetBaseHex: kitCols.targetBaseHex,
+                targetDetailHex: kitCols.targetDetailHex,
+                srcBaseHex: cfg.baseColor,
+                srcDetailHex: cfg.detailColor,
+                tolerance: cfg.tolerance,
+                recolorSkin: doSkin,
+                srcSkinHex: cfg.skinColor || '#c99874',
+                targetSkinHex,
+                recolorHair: doHair,
+                srcHairHex: cfg.hairColor || '#1f1b18',
+                targetHairHex,
+              });
+              mEntry.autoTexCache.set(cacheKey, overrideTexture);
+            }
+          } else if (mEntry.textures.length > 0) {
+            overrideTexture = mEntry.textures[mEntry.texCursor++ % mEntry.textures.length];
+          }
+          const inst = instantiateCustomGlb(mEntry.parsed, {
+            teamAccentHex: teamCol,
+            overrideTexture,
+          });
           inst.group.scale.set(1, THREE.MathUtils.clamp(p.height / 1.98, 0.94, 1.09), 1);
           p.model.group.visible = false;
           p.anchor.add(inst.group);
           p.customGlb = inst;
-        }
+        });
       })
       .catch(() => {
         // Fallback silencioso para o modelo padrao NBU
@@ -2252,6 +2339,10 @@ export class NbuMatchEngine {
   _finishMatch() {
     this.finished = true;
     this._playSfx(this.sfxBuzzer);
+    // Toca endgame.mp3 logo apos a corneta de encerramento da partida!
+    setTimeout(() => {
+      if (!this.disposed) this._playSfx(this.sfxEndgame);
+    }, 1650);
     const winner = this.score.home >= this.score.away ? 'home' : 'away';
     const winAnims = ['comemoracao_vitoria_1', 'comemoracao_vitoria_2', 'comemoracao_vitoria_3'];
     this.players.forEach((p, idx) => {
@@ -3042,6 +3133,7 @@ export class NbuMatchEngine {
     }
 
     // Atualizar atletas
+    let customBallHolder = null;
     for (const p of this.players) {
       p.isHuman = !this.demoMode && p.id === this.activeHomeId;
       p.noBlockTimer = Math.max(0, p.noBlockTimer - dt);
@@ -3363,10 +3455,21 @@ export class NbuMatchEngine {
         p.actionType === 'pumpfake' ||
         p.actionType === 'crossover';
       p.model.rig.ball.visible = showRigBall;
+      if (p.customGlb && showRigBall) {
+        customBallHolder = p;
+      }
       // Atualiza animacao embutida caso o jogador esteja usando um modelo .glb personalizado do Estudio!
       if (p.customGlb) {
         if (p.customGlb.mixer) {
-          const spdScale = Math.max(0.45, Math.min(2.0, p.vel.length() / 3.8 + 0.5));
+          if (p.customGlb.setAnimation) {
+            p.customGlb.setAnimation(p.animId, 0.12);
+          }
+          const isLocomotionAnim =
+            p.animId === 'andando' ||
+            p.animId === 'andando_bola' ||
+            p.animId === 'correndo' ||
+            p.animId === 'correndo_bola';
+          const spdScale = isLocomotionAnim ? Math.max(0.55, Math.min(1.6, p.vel.length() / 4.2 + 0.35)) : 1.0;
           p.customGlb.mixer.update(dt * spdScale);
         } else {
           // Pequeno balanco organico de corrida para modelos .glb estaticos
@@ -3377,6 +3480,17 @@ export class NbuMatchEngine {
     }
 
     this._updateBallPhysics(dt);
+
+    // Mantem a bola 3D real do jogo visivel e sincronizada com a mao/drible do modelo .glb personalizado!
+    if (customBallHolder) {
+      customBallHolder.anchor.updateMatrixWorld(true);
+      customBallHolder.model.rig.ball.getWorldPosition(this._tmpBallWorld);
+      this.freeBallMesh.position.copy(this._tmpBallWorld);
+      this.freeBallMesh.rotation.copy(customBallHolder.model.rig.ball.rotation);
+      this.freeBallMesh.visible = true;
+    } else if (this.ball.state === 'held') {
+      this.freeBallMesh.visible = false;
+    }
     this.court.update(dt, this.elapsedTime, this.crowdHype);
 
     // Camera dinamica com 3 modos selecionaveis pela tecla C (Live [Padrao] | Lateral | Jogo)
