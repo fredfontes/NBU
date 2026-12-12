@@ -1325,8 +1325,8 @@
         gap: 8px;
       }
       .title-main-grid { grid-template-columns: 1fr; justify-items: center; padding: 14px 18px; }
-      .title-left-col { align-items: center; margin: 0 auto; }
-      .title-logo { width: 164px; margin: 0 auto; display: block; }
+      .title-left-col { align-items: center; margin: 0 auto; gap: 10px; }
+      .title-logo { width: clamp(270px, 74vw, 350px); max-height: 40vh; margin: 0 auto; display: block; }
       .title-right-showcase { display: none; }
       .title-bottom-bar { font-size: 11px; padding: 8px 14px; }
       .match-top-hud {
@@ -1412,7 +1412,7 @@
         gap: 14px;
       }
       .title-left-col { gap: 6px; margin: 0 auto; align-items: center; }
-      .title-logo { width: 108px; max-height: 26vh; margin: 0 auto; display: block; }
+      .title-logo { width: clamp(165px, 34vh, 215px); max-height: 38vh; margin: 0 auto; display: block; }
       .main-menu-list { gap: 5px; }
       .menu-item-btn { padding: 6px 14px; font-size: 13px; }
       .title-right-showcase { display: flex; padding: 4px 10px; gap: 4px; }
